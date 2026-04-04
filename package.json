@@ -1,0 +1,26 @@
+{
+	"name": "KatluxTestApp",
+	"type": "module",
+	"private": true,
+	"scripts": {
+		"build": "nuxt build",
+		"dev": "nuxt dev",
+		"generate": "nuxt generate",
+		"preview": "nuxt preview",
+		"postinstall": "nuxt prepare"
+	},
+	"dependencies": {
+		"@katlux/block-charts": "beta",
+		"@katlux/block-ecommerce": "beta",
+		"@katlux/preset-modern": "beta",
+		"@katlux/providers": "beta",
+		"@katlux/toolkit": "beta",
+		"nuxt": "3.15.0",
+		"sass": "^1.80.0",
+		"vue": "^3.5.0",
+		"vue-router": "^4.0.0"
+	},
+	"devDependencies": {
+		"pug": "^3.0.4"
+	}
+}
