@@ -3,7 +3,7 @@ KGrid.layout(direction="column" align="stretch")
 	KPanel
 		template(#header)
 			KGrid(justify="space-between" align="center")
-				h1 EventRecorder
+				h1 TaskRecorder
 				KGrid(no-gap)
 					KButton(type="primary" size="small") Dashboard
 					KButton(type="light" size="small") Settings
