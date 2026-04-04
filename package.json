@@ -1,5 +1,5 @@
 {
-	"name": "KatluxTestApp",
+	"name": "event-recorder",
 	"type": "module",
 	"private": true,
 	"scripts": {
