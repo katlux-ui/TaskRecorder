@@ -8,28 +8,7 @@ export default defineNuxtConfig({
 		'@katlux/block-charts',
 		'@katlux/block-ecommerce'
 	],
-	experimental: {
-		appManifest: false
-	},
 	build: {
 		transpile: ['@katlux/providers']
-	},
-	katluxToolkit: {
-		preset: 'modern'
-	},
-	watchers: {
-		chokidar: {
-			ignored: [
-				'**/node_modules/**',
-				'**/.nuxt/**',
-				'**/.output/**',
-				'**/dist/**',
-				'**/.git/**',
-				'**/tmp/**',
-				'**/.firebase/**'
-			],
-			usePolling: true,
-			interval: 1000
-		}
 	}
 })

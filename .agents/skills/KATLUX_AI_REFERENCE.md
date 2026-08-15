@@ -1018,19 +1018,26 @@ This means: if `dark` only overrides `KButton` and `KPanel`, then `KCombobox` wi
 
 A custom preset does **not** need to implement every component. It only needs to include the components you want to customize. All other components will fall through to the next preset in the stack.
 
-**Step 1 — Create the preset directory** inside the app's `templates/` folder:
+**Step 1 — Create the preset directory** inside the project's `presets/` folder (or `app/presets/`):
 
 ```
-templates/
+presets/
 └── my-brand/
+    ├── assets/
+    │   └── css-variables.css    ← (Optional) Theme CSS variables / tokens
     └── components/
         ├── KButton/
-        │   └── KButton.vue       ← only override the components you need
+        │   └── KButton.vue       ← Component override
         └── KPanel/
             └── KPanel.vue
 ```
 
-**Step 2 — Configure the preset stack** so your custom preset sits at the top:
+> [!NOTE]
+> **Static CSS Variables File (`assets/css-variables.css`)**:
+> If your custom preset defines custom CSS variables or color themes (e.g. `--primary-500`, `--font-color-primary`), place them in `presets/<preset-name>/assets/css-variables.css` (or `.scss`).
+> `@katlux/toolkit` **automatically discovers and injects** this stylesheet into the application — no manual `nuxt.config.ts` setup required!
+
+**Step 2 — Activate your custom preset** in `app.config.ts`:
 
 ```typescript
 // app.config.ts
@@ -1042,35 +1049,19 @@ export default defineAppConfig({
 			{ name: 'Dark', value: 'dark' },
 			{ name: 'My Brand (Dark base)', value: ['my-brand', 'dark'] },
 		],
-		// 'my-brand' overrides only KButton + KPanel;
+		// 'my-brand' overrides KButton & KPanel;
 		// everything else falls back to 'dark', then 'default'
 		activePreset: ['my-brand', 'dark'],
 	},
 })
 ```
 
-**Step 3 — Point Nuxt to the templates directory** (if not already set):
-
-```typescript
-// nuxt.config.ts
-export default defineNuxtConfig({
-	modules: ['@katlux/toolkit'],
-	runtimeConfig: {
-		public: {
-			katluxToolkit: {
-				templatesDir: '~/templates', // Where custom presets live
-			},
-		},
-	},
-})
-```
-
 #### Custom Preset Component File Format
 
-Each component override is a standard Vue 3 SFC. It receives all the same props as the built-in component and must implement the same public contract (props, slots, emits):
+Each component override is a standard Vue 3 SFC located at `presets/<preset-name>/components/<ComponentName>/<ComponentName>.vue`. It receives all the same props as the built-in component and must implement the same public contract (props, slots, emits):
 
 ```vue
-<!-- templates/my-brand/components/KButton/KButton.vue -->
+<!-- presets/my-brand/components/KButton/KButton.vue -->
 <template lang="pug">
 button.KButton.my-brand(:class="buttonClasses" @click="onClick")
   slot
