@@ -11,6 +11,9 @@ export default defineNuxtConfig({
 	experimental: {
 		appManifest: false
 	},
+	build: {
+		transpile: ['@katlux/providers']
+	},
 	katluxToolkit: {
 		preset: 'modern'
 	},
