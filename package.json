@@ -11,11 +11,11 @@
 		"postinstall": "nuxt prepare"
 	},
 	"dependencies": {
-		"@katlux/block-charts": "beta",
-		"@katlux/block-ecommerce": "beta",
-		"@katlux/preset-modern": "beta",
-		"@katlux/providers": "beta",
-		"@katlux/toolkit": "beta",
+		"@katlux/block-charts": "^0.1.0-alpha.75",
+		"@katlux/block-ecommerce": "^0.1.0-alpha.75",
+		"@katlux/preset-modern": "^0.1.0-alpha.75",
+		"@katlux/providers": "^0.1.0-alpha.82",
+		"@katlux/toolkit": "^0.1.0-alpha.86",
 		"nuxt": "3.15.0",
 		"sass": "^1.80.0",
 		"vue": "^3.5.0",
