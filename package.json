@@ -13,6 +13,7 @@
 	"dependencies": {
 		"@katlux/block-charts": "^0.1.1-alpha.78",
 		"@katlux/block-ecommerce": "^0.1.1-alpha.78",
+		"@katlux/preset-dark": "^0.1.0-beta.2",
 		"@katlux/preset-modern": "^0.1.1-alpha.78",
 		"@katlux/providers": "^0.1.1-alpha.85",
 		"@katlux/toolkit": "^0.1.1-alpha.89",

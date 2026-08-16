@@ -5,6 +5,8 @@ export default defineNuxtConfig({
 	devtools: { enabled: true },
 	modules: [
 		'@katlux/toolkit',
+		'@katlux/preset-modern',
+		'@katlux/preset-dark',
 		'@katlux/block-charts',
 		'@katlux/block-ecommerce'
 	],

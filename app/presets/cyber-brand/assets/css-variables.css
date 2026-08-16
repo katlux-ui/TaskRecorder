@@ -1,8 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
-:root,
-[data-template="cyber-brand"],
-[data-preset="cyber-brand"] {
+html[data-template*="cyber-brand"],
+html[data-preset*="cyber-brand"],
+[data-template*="cyber-brand"],
+[data-preset*="cyber-brand"] {
   /* ── Fonts ── */
   --font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
@@ -73,88 +74,104 @@
 }
 
 /* Global Component Overrides for Contrast & Theme Harmony */
-body {
+html[data-template*="cyber-brand"] body,
+html[data-preset*="cyber-brand"] body {
   background-color: var(--background-color, #0b0f19) !important;
   color: var(--font-color-primary, #f1f5f9) !important;
 }
 
 /* Datatable & Form Controls High Contrast Dark Overrides */
-.KDatatable, table {
+html[data-template*="cyber-brand"] .KDatatable, html[data-template*="cyber-brand"] table,
+html[data-preset*="cyber-brand"] .KDatatable, html[data-preset*="cyber-brand"] table {
   background-color: var(--table-row-bg) !important;
   color: var(--table-row-text-color) !important;
   border-color: var(--table-border-color) !important;
 }
 
-.KDatatable th, table th {
+html[data-template*="cyber-brand"] .KDatatable th, html[data-template*="cyber-brand"] table th,
+html[data-preset*="cyber-brand"] .KDatatable th, html[data-preset*="cyber-brand"] table th {
   background-color: var(--table-header-bg) !important;
   color: var(--table-header-color) !important;
   font-weight: 600 !important;
 }
 
-.KDatatable td, table td {
+html[data-template*="cyber-brand"] .KDatatable td, html[data-template*="cyber-brand"] table td,
+html[data-preset*="cyber-brand"] .KDatatable td, html[data-preset*="cyber-brand"] table td {
   background-color: var(--table-row-bg) !important;
   color: var(--table-row-text-color) !important;
   border-color: var(--table-border-color) !important;
 }
 
-.KDatatable tr:nth-child(even) td, table tr:nth-child(even) td {
+html[data-template*="cyber-brand"] .KDatatable tr:nth-child(even) td, html[data-template*="cyber-brand"] table tr:nth-child(even) td,
+html[data-preset*="cyber-brand"] .KDatatable tr:nth-child(even) td, html[data-preset*="cyber-brand"] table tr:nth-child(even) td {
   background-color: var(--table-row-alt-bg) !important;
 }
 
-.KDatatable tr:hover td, table tr:hover td {
+html[data-template*="cyber-brand"] .KDatatable tr:hover td, html[data-template*="cyber-brand"] table tr:hover td,
+html[data-preset*="cyber-brand"] .KDatatable tr:hover td, html[data-preset*="cyber-brand"] table tr:hover td {
   background-color: var(--table-row-hover-bg) !important;
 }
 
 /* Inputs & Textareas */
-input, select, textarea, .KTextbox input, .KSelect select {
+html[data-template*="cyber-brand"] input, html[data-template*="cyber-brand"] select, html[data-template*="cyber-brand"] textarea, html[data-template*="cyber-brand"] .KTextbox input, html[data-template*="cyber-brand"] .KSelect select,
+html[data-preset*="cyber-brand"] input, html[data-preset*="cyber-brand"] select, html[data-preset*="cyber-brand"] textarea, html[data-preset*="cyber-brand"] .KTextbox input, html[data-preset*="cyber-brand"] .KSelect select {
   background-color: var(--input-bg) !important;
   color: var(--input-text-color) !important;
   border: 1px solid var(--input-border-color) !important;
   border-radius: var(--border-radius-md) !important;
 }
 
-input:focus, select:focus, textarea:focus {
+html[data-template*="cyber-brand"] input:focus, html[data-template*="cyber-brand"] select:focus, html[data-template*="cyber-brand"] textarea:focus,
+html[data-preset*="cyber-brand"] input:focus, html[data-preset*="cyber-brand"] select:focus, html[data-preset*="cyber-brand"] textarea:focus {
   border-color: var(--input-focus-border-color) !important;
   outline: none !important;
   box-shadow: 0 0 8px rgba(6, 182, 212, 0.4) !important;
 }
 
 /* Modals & Dialogs Contrast */
-.KModal--content, .KModal--body, .modal-body {
+html[data-template*="cyber-brand"] .KModal--content, html[data-template*="cyber-brand"] .KModal--body, html[data-template*="cyber-brand"] .modal-body,
+html[data-preset*="cyber-brand"] .KModal--content, html[data-preset*="cyber-brand"] .KModal--body, html[data-preset*="cyber-brand"] .modal-body {
   background-color: #111827 !important;
   color: #f1f5f9 !important;
   border: 1px solid rgba(6, 182, 212, 0.3) !important;
 }
 
 /* Tabs & Calendar High Contrast Overrides */
-.k-tabs-nav button, .KTabs button {
+html[data-template*="cyber-brand"] .k-tabs-nav button, html[data-template*="cyber-brand"] .KTabs button,
+html[data-preset*="cyber-brand"] .k-tabs-nav button, html[data-preset*="cyber-brand"] .KTabs button {
   color: #94a3b8 !important;
 }
 
-.k-tabs-nav button.active, .k-tabs-nav button:hover, .KTabs button.active {
+html[data-template*="cyber-brand"] .k-tabs-nav button.active, html[data-template*="cyber-brand"] .k-tabs-nav button:hover, html[data-template*="cyber-brand"] .KTabs button.active,
+html[data-preset*="cyber-brand"] .k-tabs-nav button.active, html[data-preset*="cyber-brand"] .k-tabs-nav button:hover, html[data-preset*="cyber-brand"] .KTabs button.active {
   color: #ffffff !important;
   background-color: rgba(6, 182, 212, 0.25) !important;
   border-bottom-color: #22d3ee !important;
 }
 
 /* Calendar & Action Buttons Contrast */
-.KCalendar, .k-calendar {
+html[data-template*="cyber-brand"] .KCalendar, html[data-template*="cyber-brand"] .k-calendar,
+html[data-preset*="cyber-brand"] .KCalendar, html[data-preset*="cyber-brand"] .k-calendar {
   color: #f1f5f9 !important;
 }
 
-.KCalendar button, .k-calendar button, [class*="calendar"] button {
+html[data-template*="cyber-brand"] .KCalendar button, html[data-template*="cyber-brand"] .k-calendar button, html[data-template*="cyber-brand"] [class*="calendar"] button,
+html[data-preset*="cyber-brand"] .KCalendar button, html[data-preset*="cyber-brand"] .k-calendar button, html[data-preset*="cyber-brand"] [class*="calendar"] button {
   color: #e2e8f0 !important;
   transition: all 0.2s ease !important;
 }
 
-.KCalendar button:hover, .k-calendar button:hover, [class*="calendar"] button:hover {
+html[data-template*="cyber-brand"] .KCalendar button:hover, html[data-template*="cyber-brand"] .k-calendar button:hover, html[data-template*="cyber-brand"] [class*="calendar"] button:hover,
+html[data-preset*="cyber-brand"] .KCalendar button:hover, html[data-preset*="cyber-brand"] .k-calendar button:hover, html[data-preset*="cyber-brand"] [class*="calendar"] button:hover {
   background-color: #06b6d4 !important;
   color: #ffffff !important;
   box-shadow: 0 0 12px rgba(6, 182, 212, 0.6) !important;
 }
 
-.KCalendar button.active, .KCalendar button.selected,
-.k-calendar button.active, .k-calendar button.selected {
+html[data-template*="cyber-brand"] .KCalendar button.active, html[data-template*="cyber-brand"] .KCalendar button.selected,
+html[data-template*="cyber-brand"] .k-calendar button.active, html[data-template*="cyber-brand"] .k-calendar button.selected,
+html[data-preset*="cyber-brand"] .KCalendar button.active, html[data-preset*="cyber-brand"] .KCalendar button.selected,
+html[data-preset*="cyber-brand"] .k-calendar button.active, html[data-preset*="cyber-brand"] .k-calendar button.selected {
   background: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 100%) !important;
   color: #ffffff !important;
   font-weight: 700 !important;
