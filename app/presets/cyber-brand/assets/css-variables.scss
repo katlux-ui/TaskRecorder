@@ -1,0 +1,78 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+html[data-preset~="cyber-brand"],
+[data-preset~="cyber-brand"] {
+  /* ── Fonts ── */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* ── Brand Colors ── */
+  --primary-100: #cffafe;
+  --primary-300: #67e8f9;
+  --primary-500: #06b6d4;
+  --primary-700: #0891b2;
+  --primary-900: #164e63;
+
+  --accent-100: #ede9fe;
+  --accent-300: #c4b5fd;
+  --accent-500: #8b5cf6;
+  --accent-700: #7c3aed;
+  --accent-900: #4c1d95;
+
+  /* ── High Contrast Text ── */
+  --font-color-heading:   #22d3ee;
+  --font-color-primary:   #f1f5f9;
+  --font-color-secondary: #94a3b8;
+  --font-color-light:     #ffffff;
+
+  /* ── Backgrounds ── */
+  --background-color:        #0b0f19;
+  --background-color-light:  #111827;
+  --background-color-medium: #1f2937;
+  --background-color-dark:   #030712;
+
+  /* ── Radii ── */
+  --border-radius-sm: 6px;
+  --border-radius-md: 10px;
+  --border-radius-lg: 16px;
+  --border-radius-xl: 22px;
+  --border-radius-full: 9999px;
+
+  /* ── Buttons ── */
+  --button-border-radius: var(--border-radius-md);
+
+  --button-bg-primary:         linear-gradient(135deg, #06b6d4 0%, #8b5cf6 100%);
+  --button-hover-bg-primary:   linear-gradient(135deg, #22d3ee 0%, #a78bfa 100%);
+  --button-text-primary:       #ffffff;
+
+  --button-bg-default:         rgba(31, 41, 55, 0.8);
+  --button-hover-bg-default:   rgba(6, 182, 212, 0.2);
+  --button-text-default:       #38bdf8;
+
+  /* ── Panels & Modals ── */
+  --panel-bg-default:         rgba(17, 24, 39, 0.95);
+  --panel-header-bg-default:  rgba(6, 182, 212, 0.15);
+  --panel-footer-bg-default:  rgba(6, 182, 212, 0.08);
+
+  --modal-overlay-bg: rgba(3, 7, 18, 0.85);
+
+  /* ── Inputs & Comboboxes ── */
+  --input-bg:                 #111827;
+  --input-border:             1px solid rgba(6, 182, 212, 0.4);
+  --input-border-color:       rgba(6, 182, 212, 0.4);
+  --input-hover-border-color: #06b6d4;
+  --input-focus-border-color: #38bdf8;
+  --input-focus-shadow:       0 0 8px rgba(6, 182, 212, 0.4);
+  --input-text-color:         #f8fafc;
+  --input-button-bg:          rgba(6, 182, 212, 0.15);
+  --input-button-hover-bg:    rgba(6, 182, 212, 0.3);
+  --input-button-font-color:  #38bdf8;
+
+  /* ── Datatables ── */
+  --table-border-color:      rgba(6, 182, 212, 0.2);
+  --table-header-bg:         rgba(6, 182, 212, 0.15);
+  --table-header-color:      #38bdf8;
+  --table-row-bg:            #111827;
+  --table-row-alt-bg:        #1f2937;
+  --table-row-hover-bg:      rgba(6, 182, 212, 0.15);
+  --table-row-text-color:    #f1f5f9;
+}

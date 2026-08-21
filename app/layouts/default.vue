@@ -18,15 +18,17 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 const appConfig = useAppConfig()
 const presetList = appConfig.katluxToolkit.presetList
 
+// Match initial item synchronously for SSR
 const activePreset = ref(
-	presetList.find(t => JSON.stringify(t.value) === JSON.stringify(appConfig.katluxToolkit.activePreset)) || presetList[0]
+  presetList.find(t => JSON.stringify(t.value) === JSON.stringify(appConfig.katluxToolkit.activePreset)) || presetList[0]
 )
-
-const presetDP = new CFlatClientDataProvider()
-presetDP.setData(presetList)
-
 const nuxtApp = useNuxtApp()
 const resolver = nuxtApp.$presetResolver
+
+const presetDP = new CFlatClientDataProvider({
+	SSR: true
+})
+presetDP.setData(presetList)
 
 const presetCookie = useCookie('katlux-active-preset', {
 	maxAge: 60 * 60 * 24 * 365,
@@ -44,7 +46,6 @@ watch(activePreset, (newVal) => {
 			presetCookie.value = typeof val === 'string' ? val : JSON.stringify(val)
 			if (import.meta.client) {
 				const attrVal = Array.isArray(val) ? val.join(' ') : String(val)
-				document.documentElement.setAttribute('data-template', attrVal)
 				document.documentElement.setAttribute('data-preset', attrVal)
 			}
 		}
