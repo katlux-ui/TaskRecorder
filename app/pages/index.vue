@@ -115,8 +115,8 @@ const definedDays = [
   }
 ]
 
-// High performance generator for 100,000 random events
-const generateRandomEvents = (count = 100000) => {
+// High performance generator for random events
+const generateRandomEvents = (count = 1000000) => {
   const types = ['success', 'warning', 'error', 'info']
   const titles = ['Review project spec', 'Meeting with team', 'Deploy update', 'System backup', 'Code review', 'Database maintenance', 'Client sync', 'Bug triage']
   const results = new Array(count)
@@ -129,7 +129,9 @@ const generateRandomEvents = (count = 100000) => {
     const dateStr = `2026-${monthStr}-${dayStr}`
     
     results[i] = Object.freeze({
+      id: i + 1,
       date: { startDate: dateStr, endDate: dateStr },
+      startDate: dateStr,
       type: types[i % types.length],
       label: `${titles[i % titles.length]} #${i + 1}`,
       description: `Automatically generated event #${i + 1} for ${dateStr}`
@@ -138,7 +140,7 @@ const generateRandomEvents = (count = 100000) => {
   return results
 }
 
-// Shallow ref for high performance on 100k items
+// Shallow ref for high performance
 const markedDays = shallowRef([])
 
 const selectedDay = ref(new Date(2026, 2, 28)) // March 28, 2026 (local time)
@@ -156,34 +158,31 @@ const selectedTask = ref(null)
 const tasksForClickedDate = ref([])
 
 // Datatable Provider
-const taskProvider = shallowRef(new CFlatClientDataProvider())
+const taskProvider = new CFlatClientDataProvider()
 const searchQuery = ref('')
 
-// Filter and format markedDays for Datatable using watcher
+// Filter markedDays for Datatable without allocating duplicate objects
 const updateProviderData = () => {
   const query = searchQuery.value ? searchQuery.value.trim().toLowerCase() : ''
   const items = markedDays.value || []
   
-  const formattedData = []
+  if (!query) {
+    taskProvider.setData(items)
+    return
+  }
+
+  const matches = []
   for (let index = 0; index < items.length; index++) {
     const d = items[index]
     const label = d.label || ''
     const desc = d.description || ''
     
-    if (query) {
-      if (!label.toLowerCase().includes(query) && !desc.toLowerCase().includes(query)) {
-        continue
-      }
+    if (label.toLowerCase().includes(query) || desc.toLowerCase().includes(query)) {
+      matches.push(d)
     }
-
-    formattedData.push({
-      ...d,
-      id: index,
-      startDate: d.date?.startDate || (d.date?.recurringRules ? `Recurring (${d.date.recurringRules[0]?.unit})` : '')
-    })
   }
 
-  taskProvider.value.setData(formattedData)
+  taskProvider.setData(matches)
 }
 
 watch([markedDays, searchQuery], () => {
@@ -194,12 +193,14 @@ onMounted(() => {
   const isTest = typeof process !== 'undefined' && (process.env?.NODE_ENV === 'test' || process.env?.VITEST)
   const generated = generateRandomEvents(isTest ? 50 : 1000000)
   markedDays.value = Object.freeze([
-    {
+    Object.freeze({
+      id: 0,
       date: { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }] },
+      startDate: 'Recurring (year)',
       type: 'error',
       label: 'My Birthday',
       description: 'This is my birthday'
-    },
+    }),
     ...generated
   ])
   updateProviderData()
@@ -281,14 +282,18 @@ const addTask = () => {
     }
   }
 
+  const startDateVal = dateObj.startDate || (recurrenceType.value === 'yearly' ? 'Recurring (year)' : 'Recurring (month)')
+
   markedDays.value = Object.freeze([
     ...markedDays.value,
-    {
+    Object.freeze({
+      id: markedDays.value.length,
       date: dateObj,
+      startDate: startDateVal,
       type: 'success',
       label: newTaskLabel.value,
       description: newTaskDescription.value
-    }
+    })
   ])
   
   newTaskLabel.value = ''

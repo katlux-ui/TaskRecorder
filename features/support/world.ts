@@ -30,7 +30,7 @@ export class TaskRecorderWorld extends World {
           },
           KDatatable: {
             props: ['dataProvider', 'visibleFields', 'columnHeaders', 'rowActions'],
-            template: '<div class="k-datatable"><table><tbody><tr v-for="row in dataProvider?.filteredData?.value || dataProvider?.allData?.value || []" :key="row.id"><td>{{ row.label }}</td><td>{{ row.description }}</td><td>{{ row.startDate }}</td></tr></tbody></table></div>'
+            template: '<div class="k-datatable"><table><tbody><tr v-for="row in dataProvider?.filteredData?.value || dataProvider?.filteredData || dataProvider?.allData?.value || dataProvider?.allData || []" :key="row.id"><td>{{ row.label }}</td><td>{{ row.description }}</td><td>{{ row.startDate }}</td></tr></tbody></table></div>'
           },
           KModal: { 
             template: '<div class="k-modal" v-if="isOpen"><slot name="header" /><slot name="content" /><slot name="footer" /></div>',
