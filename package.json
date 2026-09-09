@@ -8,7 +8,11 @@
 		"dev": "nuxt dev",
 		"generate": "nuxt generate",
 		"preview": "nuxt preview",
-		"postinstall": "nuxt prepare"
+		"postinstall": "nuxt prepare",
+		"test": "vitest run",
+		"test:unit": "vitest run tests/unit",
+		"test:e2e": "vitest run tests/e2e",
+		"test:bdd": "vitest run tests/bdd.test.ts"
 	},
 	"dependencies": {
 		"@katlux/block-charts": "^0.1.1-alpha.85",
@@ -23,6 +27,13 @@
 		"vue-router": "^4.0.0"
 	},
 	"devDependencies": {
-		"pug": "^3.0.4"
+		"@cucumber/cucumber": "^13.2.1",
+		"@types/selenium-webdriver": "^4.35.6",
+		"@vue/test-utils": "^2.4.11",
+		"happy-dom": "^20.11.6",
+		"pug": "^3.0.4",
+		"selenium-webdriver": "^4.47.0",
+		"tsx": "^4.23.12",
+		"vitest": "^4.1.11"
 	}
 }

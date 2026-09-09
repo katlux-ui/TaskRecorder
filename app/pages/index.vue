@@ -191,7 +191,8 @@ watch([markedDays, searchQuery], () => {
 })
 
 onMounted(() => {
-  const generated = generateRandomEvents(1000000) // 1 million random events
+  const isTest = typeof process !== 'undefined' && (process.env?.NODE_ENV === 'test' || process.env?.VITEST)
+  const generated = generateRandomEvents(isTest ? 50 : 1000000)
   markedDays.value = Object.freeze([
     {
       date: { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }] },

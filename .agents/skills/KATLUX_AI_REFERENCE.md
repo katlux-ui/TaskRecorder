@@ -9,7 +9,14 @@ This document is the authoritative reference for AI assistants building applicat
 > ```
 > Re-run at any time to update to the latest version.
 
-## 1. Project Configuration
+## 1. Project Configuration & Development Standards
+
+### Development Standards (Toolkit, Presets, Blocks)
+1. **Mandatory Testing**: Every component (whether in `@katlux/toolkit`, presets, or blocks) requires unit and edge-case test coverage to guarantee full functionality and prevent regressions.
+2. **Accessibility & WAI-ARIA**: All components implement appropriate WAI-ARIA roles (`role="dialog"`, `role="tablist"`, `role="grid"`, etc.), focus traps, keyboard navigation (`Enter`, `Space`, `Escape`), and accessible input clips (never `display: none` on interactive inputs).
+3. **Translation-First Labels & Clean Props**: User-facing UI text, `aria-label`s, placeholders, empty state messages, button labels, and JS/TS strings use internationalization translation functions (`t('...')` / `:aria-label="t('...')"`). Avoid hardcoded English strings, static fallbacks (`|| ''`), or bloating props with extra label fields.
+4. **CSS Variables Usage & Preset Selectors**: Styling properties (colors, fonts, sizes, borders, border-radii, shadows, gaps, margins, paddings, transitions) use CSS variables (e.g. `var(--primary-500)`, `var(--border-radius-md)`, `var(--component-gap)`). Preset root selectors use space-separated attribute selectors (`[data-preset~="preset-name"]`) rather than substring matching (`*=`). Avoid `!important` on preset theme rules to enable dynamic preset switching.
+5. **No Deep Relative Imports**: Avoid deep relative imports (e.g. `../../../../composables/...`). Always use workspace or framework module aliases (such as `#toolkit/composables/...`, `#toolkit/components/...`, etc.) for clean, maintainable import paths.
 
 ### `nuxt.config.ts`
 ```typescript
@@ -28,6 +35,9 @@ export default defineNuxtConfig({
 
 > [!NOTE]
 > The `@katlux/toolkit` module automatically configures watchers (polling, ignored paths) and Vite SSR settings. You do **not** need to add `nitro.watchOptions` or `watchers.chokidar` manually.
+
+> [!NOTE]
+> `@katlux/toolkit` automatically installs `@nuxtjs/i18n` with a minimal English default if it is not already present in the consumer's `modules` array. Katlux components rely on `nuxtApp.$t` for all user-facing labels and ARIA strings. If you need custom locales or translation files, add `'@nuxtjs/i18n'` with your own configuration to `modules` **before** `'@katlux/toolkit'` and the toolkit will skip its default installation.
 
 ### `app.config.ts`
 ```typescript
@@ -52,12 +62,12 @@ The following table lists all official Katlux packages, their current versions, 
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.0-alpha.85` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.0-alpha.81` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.0-alpha.74` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.0-alpha.5` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.0-alpha.74` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.0-alpha.74` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.110` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.99` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.92` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.23` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.92` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.92` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@alpha` tag on NPM. Always append `@alpha` or the specific version tag when adding dependencies.
@@ -201,6 +211,7 @@ The following table lists all official Katlux packages, their current versions, 
 | `iconOnly` | `boolean` | `false` | Renders square 1:1 aspect-ratio icon button |
 | `href` | `string` | `undefined` | Renders as `<a>` tag if provided |
 - **Events**: `@click`
+- **Slots**: `default` (Button label/content), `icon` (Optional custom icon slot, positioned inside the button or as icon-only content)
 
 #### `KTextbox` / `KTextarea`
 - **Props**:
@@ -281,6 +292,12 @@ The following table lists all official Katlux packages, their current versions, 
 | `fullWidth` | `boolean` | `true` | Whether the dropdown should match at least the anchor width |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below input |
+| `virtualScroll` | `boolean` | `true` | Enables virtual DOM windowing and virtual pagination on scroll |
+| `itemHeight` | `number` | `40` | Fixed height in pixels for each option item during virtual scrolling |
+| `buffer` | `number` | `5` | Number of extra buffered items rendered outside visible viewport |
+
+> [!TIP]
+> **Virtual Scrolling & Virtual Pagination**: `KCombobox` automatically handles pagination when bound to a paginated `ADataProvider` (`pageSize > 0`). As the user scrolls down the dropdown list, nearing the bottom automatically triggers `dataProvider.setCurrentPage(currentPage + 1)` and appends the incoming page to the option list seamlessly. Only visible items (plus buffer) are rendered in the DOM, keeping DOM node count minimal and scrolling at 60fps even with thousands of items. Searching via `searchbox` resets pagination to page 1 automatically.
 
 #### `KCompositeInput`
 - **Purpose**: Combines a selection `KCombobox` with a secondary input element. Each selection item can define its own input component type and configuration via `inputConfig`, enabling use cases like contact type selectors, cascading comboboxes, and per-language inputs.
@@ -400,6 +417,128 @@ const countries = [
 `KDatePicker`, `KDateTimePicker`, and `KCalendar` all support advanced customization via these props:
 - **`calendarMarkedDays`**: Highlighting specific dates with dots.
 - **`calendarDefinedDays`**: Applying custom styles (e.g., coloring weekends) or disabling specific days.
+
+#### 2.2.2 Form & Input Validation Architecture
+Katlux provides a standardized, reactive validation system built directly into all form components (`KTextbox`, `KMaskTextbox`, `KTextarea`, `KCombobox`, `KRadiobox`, `KCheckbox`, `KDatePicker`, `KDateTimePicker`, `KTreePicker`, `KCompositeInput`).
+
+##### Universal Validation Props
+Every input component accepts:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state. Applies thematic border classes (`is-success`, `is-warning`, `is-error`) via active preset CSS variables. |
+| `validationText` | `string` | `''` | User-facing feedback message displayed immediately below the input. Only visible when `validation` is `'success'`, `'warning'`, or `'error'`. |
+
+##### Semantic States & Design Tokens
+- **`null` (Clean / Default)**: Neutral state. Default input borders (`var(--border-color)`), no validation text rendered.
+- **`'success'`**: Constraint met / verified. Accented with `var(--success-500)` and green feedback text.
+- **`'warning'`**: Advisory condition (e.g. approaching character limit, weak password, or asynchronous check pending). Accented with `var(--warning-500)`.
+- **`'error'`**: Constraint violated (e.g. required field empty, format failure, server conflict). Accented with `var(--danger-500)`.
+
+##### Standard Implementation Patterns
+
+1. **Reactive Computed Rules (Real-Time)**:
+```typescript
+const email = ref('')
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const emailValidation = computed(() => {
+  if (!email.value) return null
+  if (emailRegex.test(email.value)) return 'success'
+  if (email.value.includes('@') && !email.value.includes('.')) return 'warning'
+  return 'error'
+})
+
+const emailValidationText = computed(() => {
+  if (!email.value) return ''
+  if (emailRegex.test(email.value)) return 'Valid email format'
+  if (email.value.includes('@') && !email.value.includes('.')) return 'Incomplete domain extension'
+  return 'Please enter a valid email address'
+})
+```
+```pug
+KTextbox(
+  v-model="email"
+  type="email"
+  placeholder="user@example.com"
+  :validation="emailValidation"
+  :validationText="emailValidationText"
+  showClear
+)
+```
+
+2. **Debounced Asynchronous / Remote Validation**:
+```typescript
+const username = ref('')
+const asyncValidation = ref<'success' | 'warning' | 'error' | null>(null)
+const asyncValidationText = ref('')
+let timer: ReturnType<typeof setTimeout> | null = null
+
+watch(username, (val) => {
+  if (timer) clearTimeout(timer)
+  const clean = val.trim()
+  if (!clean) {
+    asyncValidation.value = null
+    asyncValidationText.value = ''
+    return
+  }
+  // Set in-flight warning state
+  asyncValidation.value = 'warning'
+  asyncValidationText.value = `Checking availability for "${clean}"...`
+
+  timer = setTimeout(async () => {
+    const isTaken = ['admin', 'root', 'support'].includes(clean.toLowerCase())
+    if (isTaken) {
+      asyncValidation.value = 'error'
+      asyncValidationText.value = `Username "${clean}" is already taken`
+    } else {
+      asyncValidation.value = 'success'
+      asyncValidationText.value = `Username "${clean}" is available!`
+    }
+  }, 400)
+})
+```
+
+3. **Complete Form Submission Handling**:
+```typescript
+const form = reactive({ name: '', email: '', terms: false })
+const submitted = ref(false)
+
+const formErrors = computed(() => {
+  const errs: string[] = []
+  if (!form.name.trim()) errs.push('Full Name is required')
+  if (!form.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.push('Valid Email is required')
+  if (!form.terms) errs.push('You must accept the terms of service')
+  return errs
+})
+
+function getFieldState(field: keyof typeof form) {
+  if (!submitted.value) return null
+  if (field === 'name') return form.name.trim() ? 'success' : 'error'
+  if (field === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) ? 'success' : 'error'
+  if (field === 'terms') return form.terms ? 'success' : 'error'
+  return null
+}
+
+function submitForm() {
+  submitted.value = true
+  if (formErrors.value.length === 0) {
+    // Dispatch validated payload to backend
+  }
+}
+```
+```pug
+KAlert(v-if="submitted && formErrors.length > 0" type="danger" title="Validation Errors")
+  ul
+    li(v-for="err in formErrors" :key="err") {{ err }}
+
+KTextbox(
+  v-model="form.name"
+  :validation="getFieldState('name')"
+  validationText="Full Name is required"
+  placeholder="Name"
+)
+KButton(type="primary" @click="submitForm") Submit
+```
 
 ---
 
@@ -553,12 +692,6 @@ const countries = [
 | `startHour` | `string` | `'00:00'` | Earliest time slot |
 | `endHour` | `string` | `undefined` | Latest time slot (defaults to one step before midnight) |
 
-#### `KSearchTree`
-- **Purpose**: Preset-resolved searchable tree component. Props and slots are forwarded to the active preset's `KSearchTree` implementation.
-
-#### `KSearchTreeDropdown`
-- **Purpose**: Dropdown wrapper around `KSearchTree`. Props and slots are forwarded to the active preset's `KSearchTreeDropdown` implementation.
-
 #### `KContextMenu`
 - **Purpose**: Right-click popup actions positioned at specific coordinates. Teleports its content to avoid overflow issues.
 - **Props**:
@@ -578,9 +711,23 @@ const countries = [
 - **Props**: `iconname` (Required), `width`, `height`, `rotate`.
 - **Available Icons**: `'close'`, `'search'`, `'chevron'`, `'calendar'`, `'folder'`, `'file'`, `'home'`, `'arrow-left'`, `'arrow-right'`, `'arrow-up'`, `'arrow-down'`, `'plus'`, `'minus'`, `'multiply'`, `'divide'`, `'info'`, `'mail'`, `'type'`, `'hash'`, `'user'`, `'check'`, `'settings'`, `'trash'`, `'edit'`, `'menu'`, `'more-vertical'`, `'warning'`, `'eye'`, `'eye-off'`, `'logout'`, `'refresh'`, `'download'`, `'upload'`, `'link'`, `'bell'`, `'phone'`, `'message-square'`, `'star'`, `'heart'`, `'shopping-bag'`, `'share'`, `'lock'`, `'map-pin'`, `'copy'`, `'external-link'`, `'clock'`, `'camera'`, `'image'`.
 - **Styling**: Icons inherit their primary color from `currentColor` (set via CSS `color`). For complex icons with secondary layers (e.g. `calendar`), define the `--icon-secondary` CSS variable (e.g., `--icon-secondary: var(--primary-900);`).
+- **Testing Note**: `KIcon` resolves SVG components at runtime via Vite's `import.meta.glob`. In headless Vitest test environments, `import.meta.glob` is Vite-specific and resolves empty without a running dev server; unit tests (`KIcon.logic.spec.ts`) therefore validate pure sizing, dimension formatting, and default properties. Full SVG rendering is verified in browser E2E tests.
 
 #### `KAlert`
-- **Purpose**: Simple notification banner.
+- **Purpose**: Informational and feedback banner component supporting 4 semantic states and dismissible controls.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `type` | `'info' \| 'success' \| 'warning' \| 'danger'` | `'info'` | Semantic color variant and icon |
+| `title` | `string` | `undefined` | Optional title header |
+| `dismissible` | `boolean` | `false` | When true, renders a dismiss button |
+- **Events**: `@dismiss` (triggered when close button is clicked).
+- **Slots**: `default` (alert body content).
+- **Example**:
+  ```pug
+  KAlert(type="warning" title="Warning" :dismissible="true" @dismiss="onAlertDismiss")
+    span Your session is about to expire.
+  ```
 
 #### `KToast`
 - **Purpose**: Temporary notification or informative message that can auto-hide.
@@ -648,10 +795,31 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 | `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
 | `ICompositeItem`| Composite input pair | `{ selection: any, value: any }` (e.g. `{ selection: 'en', value: 'Hello' }`) |
 
+#### Standard Data Structure (`IDataResult`)
+All Katlux DataProviders (and components consuming them, such as `KDatatable`, `KLineChart`, `KBarChart`, `KPieChart`, `KCombobox`, etc.) use `IDataResult` as the standard payload format:
+```typescript
+interface IDataResult<T = any> {
+    rowCount: number // Total record count (for pagination math)
+    rows: T[]       // Array of row item objects
+}
+```
+
+- **`CFlatClientDataProvider.setData(data: TDataRow[])`**: Accepts an array of row objects (`TDataRow[]`) to populate local client-side data.
+- **Provider-Agnostic Integration**: Katlux components (Datatables, Charts, Pickers) do NOT depend on a specific DataProvider class. They accept any DataProvider instance (`CAPIFlatServerDataProvider`, `CFlatClientDataProvider`, `CAPIFlatClientDataProvider`, `RequestProvider`, etc.) or plain reactive arrays. Internal composables (`useChartData`, `useFilterLogic`) automatically extract rows from `.pageData` or `.allData` refs.
+
 ---
 
 ### 3.2. Base Class: `ADataProvider`
-All providers inherit these reactive properties and standard methods.
+
+`ADataProvider` is the core foundation for all data providers.
+
+> [!IMPORTANT]
+> **Framework-Agnostic Core**: `@katlux/providers` is a **100% standalone TypeScript library** with zero runtime dependencies on Vue or any framework. It can run in Node.js, CLI utilities, Vanilla JS, React, Svelte, or Vue 3 / Nuxt 3.
+>
+> - **Observer Pattern**: Use `provider.subscribe((state) => { ... })` to listen to updates.
+> - **Auto-Bound Methods**: All provider methods (`setFilter`, `setCurrentPage`, `refresh`, etc.) are auto-bound in the constructor, making them safe to destructure directly.
+> - **Backward Compatibility**: To maintain 100% compatibility with existing projects, properties like `provider.pageData.value`, `provider.loading.value`, and `provider.currentPage.value` are wrapped in zero-dependency `CompatRef` / `CompatArray` helpers. Existing code expecting `.value` works without modifications.
+> - **Vue 3 Integration**: In Vue 3 and Nuxt 3, use the `useDataProvider` composable from `@katlux/toolkit` for idiomatic Vue reactivity and automatic SSR lifecycle cleanup.
 
 #### Constructor Options (`IDataProviderOptions`)
 | Option | Type | Default | Description |
@@ -664,30 +832,117 @@ All providers inherit these reactive properties and standard methods.
 | `urlPageParam` | `string` | `undefined` | URL query key for page sync (e.g. `'p'`) |
 | `cacheStrategy` | `ECacheStrategy` | `undefined` | Persistence engine |
 | `cacheLifetime` | `number` | `undefined` | Cache expiration in milliseconds |
-| `deduplicate` | `boolean` | `true` | Deduplicate in-flight requests |
-| `nuxtApp` | `any` | `undefined` | Nuxt app instance for SSR cookie forwarding |
+| `context` | `any` | `undefined` | Framework-agnostic SSR context (React SSR state, Next.js context, or Nuxt app instance) |
+| `nuxtApp` | `any` | `undefined` | *(Deprecated, use `context`)* Nuxt app instance for backward compatibility |
 | `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
 
-#### Reactive Properties (Refs)
-- **`pageData`**: `Ref<any[]>` - Current visible slice of data.
-- **`rowCount`**: `Ref<number>` - Total results (filtered count or server total).
-- **`loading`**: `Ref<boolean>` - Active data operation status.
-- **`currentPage`**: `Ref<number>` - Active page index (1-based).
-- **`pageSize`**: `Ref<number>` - Items per page.
-- **`filter`**: `Ref<IDataFilter | null>` - Active filter configuration.
-- **`sortList`**: `Ref<IDataSort[]>` - Active multi-column sort array.
-- **`selectedRows`**: `Ref<any[]>` - Array of currently selected items.
-- **`selectAll`**: `Ref<boolean>` - Global selection toggle state.
-- **`urlPageParam`**: `Ref<string>` - URL query key for pagination (e.g., `'p'`).
-- **`SSR`**: `Ref<boolean>` - Server-side rendering flag.
+#### State Properties (Accessible directly or via `.value` for backward compatibility)
+- **`pageData`**: `any[]` (with `.value`) - Current visible slice of data.
+- **`rowCount`**: `number` (with `.value`) - Total results (filtered count or server total).
+- **`loading`**: `boolean` (with `.value`) - Active data operation status.
+- **`error`**: `any` (with `.value`) - Last error encountered during fetch.
+- **`currentPage`**: `number` (with `.value`) - Active page index (1-based).
+- **`pageSize`**: `number` (with `.value`) - Items per page.
+- **`filter`**: `IDataFilter | null` (with `.value`) - Active filter configuration.
+- **`sortList`**: `IDataSort[]` (with `.value`) - Active multi-column sort array.
+- **`selectedRows`**: `any[]` (with `.value`) - Array of currently selected items.
+- **`selectAll`**: `boolean` (with `.value`) - Global selection toggle state.
+- **`urlPageParam`**: `string` (with `.value`) - URL query key for pagination (e.g., `'p'`).
+- **`SSR`**: `boolean` (with `.value`) - Server-side rendering flag.
 
 #### Methods
 - **`setFilter(filter: IDataFilter | null)`**: Updates filter and resets to page 1.
 - **`setSortList(sort: IDataSort[])`**: Updates sorting and resets to page 1.
 - **`setCurrentPage(page: number)`**: Direct page navigation.
 - **`setPageSize(size: number)`**: Updates items per page; resets to page 1.
-- **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` in most implementations to force a fresh fetch.
-- **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` parameter is true.
+- **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` to force a fresh fetch.
+- **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` is true.
+- **`subscribe(listener: (state) => void): () => void`**: Subscribes a listener to provider state updates. Returns an unsubscribe function.
+- **`notify()`**: Dispatches current state to all active subscribers.
+- **`getState()`**: Returns a snapshot object of the current provider state.
+
+---
+
+### 3.2.1. Vue 3 Integration: `useDataProvider` Composable
+
+For idiomatic Vue 3 / Nuxt 3 applications, `@katlux/toolkit` provides the `useDataProvider` bridge composable:
+
+```typescript
+import { CFlatClientDataProvider } from '@katlux/providers'
+import { useDataProvider } from '#toolkit/composables/useDataProvider'
+
+const provider = new CFlatClientDataProvider({ pageSize: 10 })
+provider.setData(users)
+
+// Idiomatic Vue 3 refs with automatic scope disposal (no SSR leaks):
+const {
+    pageData,        // Ref<T[]>
+    rowCount,        // Ref<number>
+    loading,         // Ref<boolean>
+    error,           // Ref<any>
+    currentPage,     // Ref<number>
+    pageSize,        // Ref<number>
+    filter,          // Ref<IDataFilter | null>
+    sortList,        // Ref<IDataSort[]>
+    selectedRows,    // Ref<any[]>
+    selectAll,       // Ref<boolean>
+    setCurrentPage,  // (page: number) => void
+    setPageSize,     // (size: number) => void
+    setFilter,       // (filter: IDataFilter | null) => void
+    setSortList,     // (sortList: IDataSort[]) => void
+    refresh,         // (hardRefresh?: boolean) => Promise<void>
+    loadPageData,    // (options?: { disableCache?: boolean }) => void
+} = useDataProvider(provider)
+```
+
+#### Why use `useDataProvider`?
+1. **Idiomatic Vue Reactivity**: Directly works with `watch()`, `computed()`, and template auto-unwrapping.
+2. **Lifecycle Safety**: Subscribes to the provider and automatically cleans up via `onScopeDispose()` when the component unmounts. This completely eliminates SSR memory leaks in Nuxt.
+3. **Component Compatibility**: Katlux components like `KDatatable` and `KCombobox` consume `useDataProvider` under the hood when given a provider instance via `:dataProvider="myProvider"`.
+
+---
+
+### 3.2.2. React 18+ Integration: `useSyncExternalStore`
+
+Because `ADataProvider` implements `subscribe(listener)` and `getState()`, it integrates natively with React 18+ without any external dependencies:
+
+```tsx
+import { useSyncExternalStore, useMemo } from 'react'
+import { CFlatServerDataProvider } from '@katlux/providers'
+
+// Generic React hook for any Katlux DataProvider
+export function useDataProvider(provider) {
+  return useSyncExternalStore(
+    (onStoreChange) => provider.subscribe(onStoreChange),
+    () => provider.getState(),
+    () => provider.getState() // SSR snapshot
+  )
+}
+
+// In any React component
+export function UserTable() {
+  const provider = useMemo(() => new CFlatServerDataProvider({
+    pageDataHandler: async (page, pageSize, filter, sort) => {
+      const res = await fetch(`/api/users?page=${page}&pageSize=${pageSize}`)
+      return await res.json()
+    }
+  }), [])
+
+  const { pageData, rowCount, loading, currentPage } = useDataProvider(provider)
+
+  return (
+    <div>
+      {loading && <div>Loading...</div>}
+      <table>
+        <tbody>
+          {pageData.map(row => <tr key={row.id}><td>{row.name}</td></tr>)}
+        </tbody>
+      </table>
+      <button onClick={() => provider.setCurrentPage(currentPage + 1)}>Next</button>
+    </div>
+  )
+}
+```
 
 ---
 
@@ -762,33 +1017,95 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `update(item)` | `any` | Async PUT request to update endpoint |
 | `delete(items)` | `any[]` | Async batch deletion via endpoint |
 
-#### `CFlatServerDataProvider` / `CTreeServerDataProvider`
-Handler-based providers that delegate data fetching to a custom function.
-- **Purpose**: Use when API requests need custom logic, non-standard formats, or multiple-source aggregation.
-- **`setPageDataHandler(handler)`**: Sets the async function responsible for returning data.
-- **Handler Signature**: `(page, size, filter, sort[, treeParams]) => Promise<IDataResult>`
-- **Tree Persistence**: `CTreeServerDataProvider` automatically syncs `expandedNodes` with the server via the handler.
+#### `CFlatServerDataProvider`
+Handler-based server-side flat data provider that delegates pagination, filtering, and sorting to a custom async handler function.
+- **Purpose**: Use when API requests require custom logic, GraphQL queries, non-standard endpoints, or multi-source data aggregation where standard REST URL conventions don't apply.
+- **Constructor Options (`IDataProviderOptions`)**:
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `pageSize` | `number` | `10` | Default items per page |
+| `currentPage` | `number` | `1` | Initial page number (1-based) |
+| `filter` | `IDataFilter \| null` | `null` | Initial filter structure |
+| `sortList` | `IDataSort[]` | `[]` | Initial sorting rules |
+| `SSR` | `boolean` | `false` | Enable Nuxt SSR hydration via `getAsyncData` |
+| `urlPageParam` | `string` | `''` | Optional URL query parameter for page syncing |
+| `deduplicate` | `boolean` | `true` | Prevent duplicate concurrent fetches |
+
+- **Reactive Properties**:
+| Property | Type | Description |
+| --- | --- | --- |
+| `pageData` | `Ref<any[]>` | Current page slice of records |
+| `rowCount` | `Ref<number>` | Total matching record count returned by the handler |
+| `loading` | `Ref<boolean>` | Reactive fetching indicator |
+| `currentPage` | `Ref<number>` | Current page index (triggers reload when modified) |
+| `pageSize` | `Ref<number>` | Page size (triggers reload when modified) |
+| `contextKey` | `Ref<string>` | Stable key used for Nuxt SSR hydration caching |
+
+- **Methods**:
+| Method | Parameters | Description |
+| --- | --- | --- |
+| `setContextKey(key)` | `string` | Sets a stable unique key for Nuxt SSR hydration |
+| `setPageDataHandler(handler)` | `TPageDataHandler` | Sets the async fetching function and triggers initial load |
+| `loadPageData(opts?)` | `{ disableCache?: boolean }` | Triggers the registered handler |
+| `refresh(hardRefresh?)` | `boolean` | Re-runs the handler; overrides cache if `hardRefresh = true` |
+| `setFilter(filter)` | `IDataFilter \| null` | Updates active filter criteria and resets to page 1 |
+| `setSortList(sorts)` | `IDataSort[]` | Updates sort order and resets to page 1 |
+
+- **Example Usage**:
+  ```ts
+  import { CFlatServerDataProvider } from '@katlux/providers'
+
+  const userProvider = new CFlatServerDataProvider({
+    pageSize: 15,
+    currentPage: 1,
+    SSR: true
+  })
+
+  // Set unique context key for SSR hydration
+  userProvider.setContextKey('admin-user-list')
+
+  // Register custom async fetcher
+  await userProvider.setPageDataHandler(async (currentPage, pageSize, filter, sortList) => {
+    const data = await $fetch('/api/users', {
+      params: { page: currentPage, limit: pageSize, filter, sort: sortList }
+    })
+    return {
+      rows: data.items,
+      rowCount: data.total
+    }
+  })
+  ```
+
+#### `CTreeServerDataProvider`
+Hierarchical equivalent of `CFlatServerDataProvider`.
+- **Purpose**: Tree-based server-side data provider delegating hierarchical data retrieval to a custom async handler function.
+- **Tree Persistence**: Automatically syncs `expandedNodes` with the server via the handler.
+- **Handler Signature**: `(page, size, filter, sort, treeParams) => Promise<IDataResult>`
+
+#### Provider Testing & `nuxtAppCompat` Isolation
+In unit test environments (Vitest), `@katlux/providers/nuxtAppCompat` is aliased to `nuxtAppCompat.server.ts` (stub implementation). This allows unit tests to run fast, deterministic provider assertions without needing a running Nuxt Nitro engine. SSR payload hydration transfers and full browser lifecycle are verified via integration and Playwright E2E test suites.
 
 ---
 
 ### 3.5. Infrastructure Providers
 
 #### `RequestProvider`
-The core engine for all HTTP communication, supporting queuing, deduplication, and caching.
+The core engine for all HTTP communication, supporting deduplication, tag-based registry auto-refreshes, offline mutation queuing, and caching.
 - **Methods**:
 | Method | Params | Description |
 | --- | --- | --- |
-| `registerRequest<T>(url, opts)` | `string, IRequestOptions` | Queues and executes a request with deduplication |
+| `registerRequest<T>(url, opts)` | `string, IRequestOptions` | Executes a request with deduplication, offline enqueuing (for mutations with `queue: true`), or tag-based registry notifications |
 | `setCacheProvider(provider)` | `ACacheProvider \| ECacheStrategy` | Configures global caching strategy |
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
 | `onDataReceived(cb)` | `(data: any) => void` | Registers a callback triggered when data is successfully received |
 | `refresh(hardRefresh)` | `boolean` | Re-runs the last request. Cache will only be overridden if `hardRefresh` parameter is true. |
 
-- **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?)`
+- **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?, tags?)`
   - `provider`: `ACacheProvider | ECacheStrategy` — optional default cache backend
   - `lifetime`: `number` — optional default cache lifetime in ms
   - `deduplicate`: `boolean` — optional deduplication toggle (default `true`)
+  - `tags`: `string[]` — optional tag array for subscription to `RequestProviderRegistry`
 
 - **`IRequestOptions` Properties**:
 | Property | Type | Description |
@@ -803,13 +1120,72 @@ The core engine for all HTTP communication, supporting queuing, deduplication, a
 | `cacheKey` | `string` | Namespace/context key for shared cache storage |
 | `deduplicate` | `boolean` | Override global deduplication setting |
 | `disableCache` | `boolean` | Explicitly override cache for this request |
+| `tags` | `string[]` | Associated tags for invalidation / auto-refresh upon mutation |
+| `queue` | `boolean` | When true (for non-GET requests), enqueues the mutation into `RequestQueue` instead of dispatching immediately |
+| `label` | `string` | Human-readable description for queued mutation display in UI |
 | `nuxtApp` | `any` | Nuxt app instance — enables SSR cookie forwarding via h3 |
+
+#### `RequestProviderRegistry`
+Framework-agnostic static registry mapping active `RequestProvider` instances to tag arrays. When mutations complete (or offline queues flush), `RequestProviderRegistry` automatically triggers `refresh(true)` on all matching registered GET providers.
+
+- **Static Methods**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `register(provider, tags)` | `RequestProvider, string[]` | Subscribes a provider instance to the specified tags |
+| `unregister(provider)` | `RequestProvider` | Removes a provider instance from the registry |
+| `notifyMutation(tags)` | `string[]` | Refreshes all GET providers registered under any of the specified tags (deduplicated) |
+| `refreshByTag(tag)` | `string` | Refreshes all GET providers registered under the given tag |
+| `getEntries()` | None | Returns all active `{ provider, tags }` registry entries |
+| `clear()` | None | Clears all registered providers |
+
+#### `RequestQueue` (Offline PWA Queue)
+Static persistent queue manager for queuing mutations offline and flushing them when connectivity is restored.
+
+- **Storage Options (`EQueueStorage`)**: `IndexedDB` (default, stored under `KatluxDB`), `LocalStorage`, `Memory`. Automatically falls back if a backend is unavailable.
+- **Reactive State (`Ref` objects for UI binding)**:
+  - `RequestQueue.queue`: `Ref<IQueuedOperation[]>` — Array of pending queued mutations.
+  - `RequestQueue.deadLetterQueue`: `Ref<IDeadLetterItem[]>` — Array of permanently failed operations (4xx/5xx errors).
+  - `RequestQueue.isFlushing`: `Ref<boolean>` — True while a queue flush operation is active.
+- **Flushing Behavior**:
+  - Processed in **FIFO order** (first in, first out).
+  - **Stop-on-first-error**: Execution halts immediately if an item fails to preserve queue dependency integrity.
+  - **Dead-letter handling**: Server errors (4xx/5xx) move the failed operation to `deadLetterQueue` with `failedAt`, `lastError`, and `httpStatus`.
+  - **Network errors**: If fetch fails due to connectivity (no HTTP response), the item remains in `queue` for subsequent retry.
+  - **Partial refresh**: Successfully processed item tags trigger `RequestProviderRegistry.notifyMutation()` immediately.
+- **Static Methods**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `init()` | None | Initializes queue storage backend and loads persisted state |
+| `setStorageBackend(type)` | `EQueueStorage` | Sets storage backend (`IndexedDB`, `LocalStorage`, `Memory`) |
+| `enqueue(item)` | `IQueuedOperationInput` | Adds a mutation item to the queue |
+| `flushAll(options?)` | `{ tag?: string }` | Flushes queued operations in FIFO order |
+| `flushOne(id)` | `string` | Dispatches a specific queued item by ID |
+| `retryOne(id)` | `string` | Moves a dead-letter item back to the FRONT of the pending queue |
+| `discard(id)` | `string` | Permanently removes an item from `queue` or `deadLetterQueue` |
+| `reorder(ids)` | `string[]` | Reorders pending operations by ID array |
+| `onDeadLetter(cb)` | `(item, err) => void` | Event listener fired when an item enters dead-letter |
+| `onFlushComplete(cb)` | `(succeededTags) => void` | Event listener fired when a flush finishes with successes |
+| `onNetworkError(cb)` | `(err) => void` | Event listener fired when a flush halts due to offline network error |
+
+#### `KatluxIndexedDB`
+Centralized IndexedDB singleton (`DB_NAME = 'KatluxDB'`, `DB_VERSION = 3`) that manages shared object stores (`cache`, `queue`, `dead_letter`). Prevents IndexedDB database versioning conflicts across Katlux modules.
+
+- **Static Methods**:
+| Method | Params | Description |
+| --- | --- | --- |
+| `open()` | None | Opens or retrieves the shared IDBDatabase connection |
+| `getStore(name, mode)`| `'cache'\|'queue'\|'dead_letter', 'readonly'\|'readwrite'` | Returns an IDBObjectStore for reading or writing |
+| `clearStore(name)` | `'cache'\|'queue'\|'dead_letter'` | Clears all records in the specified object store |
+| `close()` | None | Closes the open database connection |
 
 #### `CacheProvider` (Interface: `ACacheProvider`)
 Standard interface for persistence strategies. **Note**: `ACacheProvider` is an abstract class and cannot be instantiated with `new`.
 
-- **`CacheProviderFactory`**: The primary way to obtain a cache provider instance.
-  - `CacheProviderFactory.getProvider(strategy: ECacheStrategy)`: Returns the singleton instance for the specified strategy.
+- **`CacheProviderFactory`**: The primary way to obtain a cache provider instance. Unused cache drivers are dynamically loaded and tree-shaken from initial application bundles.
+  - `CacheProviderFactory.getProvider(strategy: ECacheStrategy | string): Promise<ACacheProvider | null>`: Asynchronously loads and returns the singleton instance for the specified strategy.
+  - `CacheProviderFactory.getProviderSync(strategy: ECacheStrategy | string): ACacheProvider | undefined`: Synchronously returns the singleton instance if already loaded.
+  - `CacheProviderFactory.registerDriver(strategy: string, loaderOrClass)`: Registers a custom cache strategy driver or pre-loaded class.
+  - `CacheProviderFactory.clearInstances()`: Clears the singleton cache.
 - **Direct Access**: Individual providers (e.g., `CMemoryCache`, `CLocalStorageCache`) can also be accessed via their static `getInstance()` method.
 
 > [!NOTE]
@@ -819,7 +1195,7 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
   - `Memory`: In-memory storage (cleared on page reload).
   - `Session`: `sessionStorage` (persistent for current tab). **Note:** Due to Nuxt hydration, if the session strategy is used on the client side, it becomes a **client-side session** and is not securely confined to the server.
   - `LocalStorage`: `localStorage` (persistent across sessions).
-  - `IndexedDB`: `indexedDB` (large-scale client-side storage).
+  - `IndexedDB`: `indexedDB` (large-scale client-side storage, managed via `KatluxIndexedDB`).
   - `Cookie`: Browser cookies (useful for server-side access).
   - `Application`: Shared Nuxt-level state.
 - **Methods (All return `Promise`)**:
@@ -833,11 +1209,141 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 | `cleanupExpired()` | None | Purges stale entries |
 | `getKeyList()` | None | Returns all active cache keys |
 
+#### Registering a Custom Cache Strategy
+
+To create a custom caching backend (e.g. Redis, WebWorker, LRU cache, or multi-tab BroadcastChannel), follow these three steps:
+
+**Step 1 — Subclass `ACacheProvider`**:
+Implement all abstract methods and provide a static `getInstance()` method.
+
+```typescript
+import { ACacheProvider, type ICacheEntry } from '@katlux/providers'
+
+export class CMyCustomCache extends ACacheProvider {
+	private static instance: CMyCustomCache | null = null
+	private storage = new Map<string, ICacheEntry<any>>()
+
+	public static getInstance(): CMyCustomCache {
+		if (!this.instance) {
+			this.instance = new CMyCustomCache()
+		}
+		return this.instance
+	}
+
+	async getKeyList(nuxtApp?: any): Promise<string[]> {
+		return Array.from(this.storage.keys())
+	}
+
+	async get<T>(key: string, nuxtApp?: any): Promise<T | null> {
+		const entry = this.storage.get(key)
+		if (!entry) return null
+		if (Date.now() > entry.timestamp + entry.lifetime) {
+			this.storage.delete(key)
+			return null
+		}
+		return entry.data as T
+	}
+
+	async set<T>(key: string, data: T, lifetime: number, nuxtApp?: any): Promise<void> {
+		this.storage.set(key, { data, timestamp: Date.now(), lifetime })
+	}
+
+	async remove(key: string, nuxtApp?: any): Promise<void> {
+		this.storage.delete(key)
+	}
+
+	async removeByPrefix(prefix: string, nuxtApp?: any): Promise<void> {
+		for (const key of this.storage.keys()) {
+			if (key.startsWith(prefix)) this.storage.delete(key)
+		}
+	}
+
+	async getRemainingTime(key: string, nuxtApp?: any): Promise<number | null> {
+		const entry = this.storage.get(key)
+		if (!entry) return null
+		const remaining = (entry.timestamp + entry.lifetime) - Date.now()
+		return remaining > 0 ? remaining : null
+	}
+
+	async cleanupExpired(): Promise<void> {
+		const now = Date.now()
+		for (const [key, entry] of this.storage.entries()) {
+			if (now > entry.timestamp + entry.lifetime) {
+				this.storage.delete(key)
+			}
+		}
+	}
+}
+```
+
+**Step 2 — Register with `CacheProviderFactory`**:
+You can register custom drivers at app bootstrap or inside a Nuxt plugin.
+
+- **Option A (Recommended for code-splitting)**: Register an async dynamic loader:
+  ```typescript
+  // plugins/custom-cache.ts
+  import { defineNuxtPlugin } from '#app'
+  import { CacheProviderFactory } from '@katlux/providers'
+
+  export default defineNuxtPlugin(() => {
+  	CacheProviderFactory.registerDriver('MyCustom', async () => {
+  		const { CMyCustomCache } = await import('~/services/cache/CMyCustomCache')
+  		return CMyCustomCache
+  	})
+  })
+  ```
+
+- **Option B (Synchronous pre-loaded driver)**: Register the class directly:
+  ```typescript
+  import { CacheProviderFactory } from '@katlux/providers'
+  import { CMyCustomCache } from '~/services/cache/CMyCustomCache'
+
+  CacheProviderFactory.registerDriver('MyCustom', CMyCustomCache)
+  ```
+
+**Step 3 — Consume the Strategy**:
+Pass the strategy name to any provider or fetch directly via `CacheProviderFactory`:
+
+```typescript
+// 1. With RequestProvider:
+const request = new RequestProvider('MyCustom' as any, 60_000)
+// or dynamically:
+request.setCacheProvider('MyCustom' as any)
+
+// 2. With Data Providers:
+const dataProvider = new CAPIFlatServerDataProvider({
+	pageSize: 20,
+	cacheStrategy: 'MyCustom' as any,
+	cacheLifetime: 300_000
+})
+
+// 3. Directly via CacheProviderFactory:
+const cache = await CacheProviderFactory.getProvider('MyCustom')
+await cache?.set('my-key', { sample: 123 }, 60_000)
+```
+
 ---
+
 
 ### 3.7. Auto-Imported Composables
 
 These composables are globally available in any Nuxt app that installs `@katlux/toolkit`. No import needed.
+
+#### `useRequestProvider(provider, tags)`
+Vue composable wrapper that registers a `RequestProvider` or `ADataProvider` with `RequestProviderRegistry` under the given tags. Automatically unregisters on component `onUnmounted` to prevent memory leaks in SPAs.
+
+```typescript
+// Registers provider with 'invoices' tag, automatically unregisters on unmount
+const provider = useRequestProvider(myInvoiceProvider, ['invoices'])
+```
+
+#### `useUnregisterProvider(provider)`
+Explicitly unregisters a provider instance from `RequestProviderRegistry`. Useful for mid-lifecycle opt-outs or `<keep-alive>` component deactivation hooks (`onDeactivated`).
+
+```typescript
+onDeactivated(() => useUnregisterProvider(provider))
+onActivated(() => RequestProviderRegistry.register(provider, ['invoices']))
+```
 
 #### `useFilterLogic()`
 The same filter engine used internally by client-side data providers. Useful for custom filtering logic.
@@ -879,7 +1385,10 @@ const { metadata, isCustomTemplate, templateName, refreshTemplate } = useTemplat
 ```
 
 #### `usePresetComponent(name, defaultComponent)`
-Resolves which preset component implementation to render for a given component name. Used internally by all global components.
+Resolves which preset component implementation to render for a given component name across the active preset cascade. Used internally by all global components.
+- **Fast-path**: Evaluates `'default'` preset synchronously with zero glob scanning or iterations.
+- **Instance Caching**: Caches `defineAsyncComponent` instances in a module-level `Map` to preserve component identity and avoid re-wrapping across re-renders.
+- **Synchronous & Asynchronous Support**: Accepts both pre-bundled Vue component objects (zero async suspense boundary overhead) and dynamic loader functions registered via `registerPresetComponents`.
 
 ---
 
@@ -1101,6 +1610,39 @@ appConfig.katluxToolkit.activePreset = 'modern'
 appConfig.katluxToolkit.activePreset = ['dark', 'modern']
 ```
 
+#### Programmatic Preset Registration (`registerPresetComponents`)
+
+For multi-tenant SaaS whitelabeling or runtime-loaded micro-frontends, presets can register their components dynamically without build-time file system coupling:
+
+```typescript
+import { registerPresetComponents } from '@katlux/toolkit'
+import AcmeButton from './AcmeButton.vue'
+
+// 1. Synchronous components (e.g. pre-bundled tenant themes, zero async boundary overhead):
+registerPresetComponents('tenantAcme', {
+  './components/KButton/KButton.vue': AcmeButton
+})
+
+// 2. Dynamic asynchronous loaders (code-split on demand):
+registerPresetComponents('tenantBeta', {
+  './components/KButton/KButton.vue': () => import('./BetaButton.vue')
+})
+```
+
+#### Custom and On-Demand SVG Iconography (`registerSvgIcon`)
+
+Built-in icons are indexed in-memory at module load time. Custom or dynamically loaded icons can be registered with:
+
+```typescript
+import { registerSvgIcon } from '@katlux/toolkit'
+
+// Synchronous custom SVG:
+registerSvgIcon('custom-badge', '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>')
+
+// Dynamic asynchronous loader (fetches on-demand when rendered):
+registerSvgIcon('heavy-logo', () => fetch('/icons/logo.svg').then(r => r.text()))
+```
+
 #### Built-in Preset Packages
 
 | Preset Value | Package | Description |
@@ -1154,7 +1696,7 @@ Katlux Toolkit uses CSS Custom Properties (`var(--variable-name)`) scoped to `[d
 | --- | --- | --- |
 | **Radii & Shadows** | `--border-radius-sm`, `--border-radius-md`, `--border-radius-lg`, `--border-radius-xl`, `--border-radius-full`, `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--shadow-xl` | Border rounding and depth elevation shadows |
 | **Buttons** | `--button-bg-default`, `--button-text-default`, `--button-hover-bg-default`, `--button-bg-primary`, `--button-text-primary`, `--button-hover-bg-primary`, `--button-bg-success`, `--button-bg-warning`, `--button-bg-danger`, `--button-bg-info`, `--button-bg-light`, `--button-bg-dark` (and corresponding `--button-text-*`, `--button-hover-bg-*`) | Button variants and states |
-| **Panels & Modals** | `--panel-bg-default`, `--panel-header-bg-default`, `--panel-footer-bg-default`, `--panel-bg-primary`, `--panel-bg-success`, `--panel-bg-warning`, `--panel-bg-danger`, `--panel-bg-info`, `--modal-overlay-bg` | Panel headers, footers, and modal backdrops |
+| **Panels & Modals** | `--panel-bg-default`, `--panel-header-bg-default`, `--panel-footer-bg-default`, `--panel-bg-primary`, `--panel-bg-success`, `--panel-bg-warning`, `--panel-bg-danger`, `--panel-bg-info`, `--component-overlay-bg`, `--table-overlay-bg`, `--modal-overlay-bg` | Panel headers/footers, component/datatable overlays, and modal backdrops |
 | **Form Inputs** | `--input-bg`, `--input-border-color`, `--input-hover-border-color`, `--input-focus-border-color`, `--input-height`, `--input-button-bg`, `--checkbox-bg`, `--checkbox-checked-bg`, `--checkbox-border-color` | Textboxes, textareas, comboboxes, and checkboxes |
 | **Datatables** | `--table-border-color`, `--table-header-bg`, `--table-header-color`, `--table-row-bg`, `--table-row-alt-bg`, `--table-row-hover-bg`, `--table-row-selected-bg`, `--table-row-text-color` | Datatable headers, rows, alternating row colors, and selections |
 
