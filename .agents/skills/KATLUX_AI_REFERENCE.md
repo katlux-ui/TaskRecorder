@@ -34,9 +34,6 @@ export default defineNuxtConfig({
 ```
 
 > [!NOTE]
-> The `@katlux/toolkit` module automatically configures watchers (polling, ignored paths) and Vite SSR settings. You do **not** need to add `nitro.watchOptions` or `watchers.chokidar` manually.
-
-> [!NOTE]
 > `@katlux/toolkit` automatically installs `@nuxtjs/i18n` with a minimal English default if it is not already present in the consumer's `modules` array. Katlux components rely on `nuxtApp.$t` for all user-facing labels and ARIA strings. If you need custom locales or translation files, add `'@nuxtjs/i18n'` with your own configuration to `modules` **before** `'@katlux/toolkit'` and the toolkit will skip its default installation.
 
 ### `app.config.ts`
@@ -62,12 +59,12 @@ The following table lists all official Katlux packages, their current versions, 
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.111` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.100` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.93` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.24` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.93` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.93` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.112` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.101` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.94` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.25` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.94` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.94` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@alpha` tag on NPM. Always append `@alpha` or the specific version tag when adding dependencies.
@@ -630,10 +627,22 @@ KButton(type="primary" @click="submitForm") Submit
 | `expandedByDefault`| `boolean` | `false` | Whether branch nodes are expanded by default |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action menu |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
+| `selectedRows` | `any[]` | `[]` | Currently selected rows (supports `v-model:selectedRows`) |
+| `selectAll` | `boolean` | `false` | Header select-all state (supports `v-model:selectAll`) |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
 | `selectable` | `boolean` | `false` | Enable node clicking for selection |
 | `searchtext` | `string` | `''` | Live filtering text |
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:selectedRows` | `value: any[]` | Emitted when row selection changes (`v-model:selectedRows`) |
+| `@update:selectAll` | `value: boolean` | Emitted when select-all state toggles (`v-model:selectAll`) |
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `#cell-[field]` | `{ row: any, field: string, value: any }` | Custom cell renderer for a column |
+| `#header-[field]` | `{ field: string }` | Custom header renderer for a column |
 
 #### `KTree`
 - **Purpose**: Hierarchical data display with toggle support.
@@ -750,6 +759,9 @@ KButton(type="primary" @click="submitForm") Submit
 | `bulkActions` | `IKDatatableAction[]` | **Required** | Defined actions |
 | `selectedRows` | `any[]` | **Required** | Current selection array |
 | `selectAll` | `boolean` | `false` | Global selection state |
+
+- **Feature — Interchangeable Row & Bulk Actions**:
+  `IKDatatableAction` definitions are interchangeable between row-level actions and bulk actions. If a developer uses the same action definition with a row-level `visible(row)` predicate, `KBulkActions` evaluates the predicate across selected rows. If at least one selected row satisfies the predicate, the bulk action button becomes active; when clicked, the action callback is executed exclusively with the subset of selected rows that are eligible for that action.
 
 ---
 
@@ -1098,7 +1110,7 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `setCacheProvider(provider)` | `ACacheProvider \| ECacheStrategy` | Configures global caching strategy |
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
-| `onDataReceived(cb)` | `(data: any) => void` | Registers a callback triggered when data is successfully received |
+| `onDataReceived(cb)` | `(data: any, generation?: number) => void` | Registers a callback triggered when data is successfully received (passes request generation if available) |
 | `refresh(hardRefresh)` | `boolean` | Re-runs the last request. Cache will only be overridden if `hardRefresh` parameter is true. |
 
 - **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?, tags?)`
@@ -1124,6 +1136,7 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `queue` | `boolean` | When true (for non-GET requests), enqueues the mutation into `RequestQueue` instead of dispatching immediately |
 | `label` | `string` | Human-readable description for queued mutation display in UI |
 | `nuxtApp` | `any` | Nuxt app instance — enables SSR cookie forwarding via h3 |
+| `_generation` | `number` | Internal request generation counter to discard stale responses |
 
 #### `RequestProviderRegistry`
 Framework-agnostic static registry mapping active `RequestProvider` instances to tag arrays. When mutations complete (or offline queues flush), `RequestProviderRegistry` automatically triggers `refresh(true)` on all matching registered GET providers.
@@ -1181,6 +1194,9 @@ Static persistent queue manager for queuing mutations offline and flushing them 
 | `retryOne(id)` | `string` | Moves a dead-letter item back to the FRONT of the pending queue |
 | `discard(id)` | `string` | Permanently removes an item from `queue` or `deadLetterQueue` |
 | `reorder(ids)` | `string[]` | Reorders pending operations by ID array |
+| `setMaxPayloadSize(bytes)` | `number` | Sets maximum allowed mutation payload size (default: 5MB) |
+| `setMaxQueueSize(limit)` | `number` | Sets maximum pending queue capacity with FIFO eviction (default: 500) |
+| `setMaxDeadLetterSize(limit)` | `number` | Sets maximum dead letter queue capacity with FIFO eviction (default: 200) |
 | `onDeadLetter(cb)` | `(item, err) => void` | Event listener fired when an item enters dead-letter |
 | `onFlushComplete(cb)` | `(succeededTags) => void` | Event listener fired when a flush finishes with successes |
 | `onNetworkError(cb)` | `(err) => void` | Event listener fired when a flush halts due to offline network error |
@@ -1209,13 +1225,15 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 > [!NOTE]
 > All `CacheProvider` methods are asynchronous and return a **Promise**. This is required to support non-blocking storage engines like **IndexedDB**.
 
-- **Supported Strategies**: 
-  - `Memory`: In-memory storage (cleared on page reload).
-  - `Session`: `sessionStorage` (persistent for current tab). **Note:** Due to Nuxt hydration, if the session strategy is used on the client side, it becomes a **client-side session** and is not securely confined to the server.
-  - `LocalStorage`: `localStorage` (persistent across sessions).
-  - `IndexedDB`: `indexedDB` (large-scale client-side storage, managed via `KatluxIndexedDB`).
-  - `Cookie`: Browser cookies (useful for server-side access).
-  - `Application`: Shared Nuxt-level state.
+- **Supported Strategies & Execution Scopes**: 
+  - **Server-Side Caches (Stateful Node.js Runtimes)**:
+    - `Application`: Global server-level cache (`CApplicationCache`). Shared across all visitors on the Node.js server (e.g. homepage featured product lists). Never hydrated to the client. Note: In-memory server caches are not supported on stateless/serverless runtimes (e.g. Cloudflare Workers).
+    - `Session`: Per-session server-side in-memory cache (`CSessionCache`). Emulates traditional server sessions (PHP-style) keyed by session ID. Confined strictly to the server; never hydrated to the client. Note: Not supported on stateless/serverless runtimes.
+  - **Client-Side Caches (Browser Execution)**:
+    - `Memory`: In-memory storage (`CMemoryCache`). Kept in client memory; cleared on page reload. On the server, strictly scoped to the per-request SSR payload for client hydration.
+    - `LocalStorage`: Browser `localStorage` (`CLocalStorageCache`). Persistent across browser restarts and tabs.
+    - `IndexedDB`: Large-scale browser storage (`CIndexedDBCache`, managed via `KatluxIndexedDB`).
+    - `Cookie`: Browser cookies with optional server-side read/write via `h3` (`CCookieCache`).
 - **Methods (All return `Promise`)**:
 | Method | Params | Description |
 | --- | --- | --- |
@@ -1361,6 +1379,15 @@ Explicitly unregisters a provider instance from `RequestProviderRegistry`. Usefu
 ```typescript
 onDeactivated(() => useUnregisterProvider(provider))
 onActivated(() => RequestProviderRegistry.register(provider, ['invoices']))
+```
+
+#### `useKatluxContext()`
+Composable that returns the request-scoped H3 event context during SSR (`{ event }`), or `null` in client environments. Pass to server data providers (or `RequestProvider`) to ensure per-request in-flight deduplication isolation and prevent cookie / auth leaking across concurrent SSR user requests.
+
+```typescript
+// Provides SSR request isolation
+const context = useKatluxContext()
+const provider = new CAPIFlatServerDataProvider({ context })
 ```
 
 #### `useFilterLogic()`
