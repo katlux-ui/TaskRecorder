@@ -3,20 +3,21 @@ NuxtLayout
 	KGrid(direction="column" align="stretch" flexChild=true)
 		KGrid(justify="space-between" align="center")
 			h2 Task Recorder
-			KButton(type="primary" @click="addTaskModalRef.openModal()") Add Task
+			KButton(type="primary" @click="openAddTaskModal") Add Task
 		
 		KTabs
 			KTabItem(title="Calendar" :isOpen="true")
-				KPanel(title="Monthly View")
-					KCalendar(
-						view="month",
-						:viewCount="1",
-						:day="selectedDay",
-						:definedDays="definedDays",
-						:markedDays="markedDays",
-						@dayClicked="dayClicked",
-						:dayClicked="dayClicked"
-					)
+				KGrid(direction="column" )
+					KPanel.monthly-view(title="Monthly View")
+						KCalendar(
+							view="month",
+							:viewCount="1",
+							:day="selectedDay",
+							:definedDays="definedDays",
+							:markedDays="markedDays",
+							@dayClicked="dayClicked",
+							:dayClicked="dayClicked"
+						)
 			KTabItem(title="Events")
 				KPanel(title="All Tasks")
 					KGrid(direction="column" align="stretch")
@@ -30,20 +31,23 @@ NuxtLayout
 						)
 
 		//- Modals
-		KModal(ref="addTaskModalRef" closeOnOutsideClick)
+		KModal(ref="addTaskModalRef" closeOnOutsideClick @close="closeAddTaskModal")
 			template(#header)
-				h3 Add New Task
+				h3 {{ isEditing ? 'Edit Task' : 'Add New Task' }}
 			template(#content)
 				KGrid(direction="column" align="stretch" gap="0.8rem")
-					KDatePicker(
-						v-model:maskedModel="pickerValue",
-						:dateSelected="updateSelectedDay",
-						:calendarDay="selectedDay",
-						:definedDays="definedDays",
-						:markedDays="markedDays",
-						format="YYYY-MM-DD"
-					)
-					KTextbox(v-model="newTaskLabel", placeholder="Task Title (e.g. Finish the project)")
+					KGrid()
+						KDatePicker(
+							v-model:maskedModel="pickerValue",
+							:dateSelected="updateSelectedDay",
+							:calendarDay="selectedDay",
+							:definedDays="definedDays",
+							:calendarDefinedDays="definedDays",
+							:markedDays="markedDays",
+							:calendarMarkedDays="markedDays",
+							format="YYYY-MM-DD"
+						)
+						KTextbox(v-model="newTaskLabel", :placeholder="isEditing ? 'Task Title' : 'Task Title (e.g. Finish the project)'")
 					KTextarea(v-model="newTaskDescription", placeholder="Description (Some additional details...)")
 					
 					KGrid(direction="column" gap="0.3rem")
@@ -66,8 +70,8 @@ NuxtLayout
 							) Monthly
 			template(#footer)
 				KGrid(justify="end" gap="0.5rem")
-					KButton(@click="addTaskModalRef.closeModal()") Cancel
-					KButton(type="primary" @click="addTaskAndClose") Save Task
+					KButton(@click="closeAddTaskModal") Cancel
+					KButton(type="primary" @click="saveTaskAndClose") {{ isEditing ? 'Update Task' : 'Save Task' }}
 
 		KModal(ref="taskDetailsModalRef" closeOnOutsideClick)
 			template(#header)
@@ -201,6 +205,8 @@ selectedDay.value.setHours(0, 0, 0, 0)
 const newTaskLabel = ref('')
 const newTaskDescription = ref('')
 const recurrenceType = ref('none')
+const editingTask = ref(null)
+const isEditing = computed(() => editingTask.value !== null)
 
 // Modals
 const addTaskModalRef = ref(null)
@@ -388,6 +394,12 @@ const executeRemove = () => {
     taskDetailsModalRef.value?.closeModal()
   }
 
+  // Reset editing state if the task being edited was removed
+  if (editingTask.value && idsToRemove.has(editingTask.value.id)) {
+    editingTask.value = null
+    addTaskModalRef.value?.closeModal()
+  }
+
   taskProvider.selectedRows = []
   taskProvider.selectAll = false
   tasksPendingDelete.value = []
@@ -420,6 +432,13 @@ const rowActions = [
     action: (row) => {
       selectedTask.value = row
       taskDetailsModalRef.value?.openModal()
+    }
+  },
+  {
+    label: 'Edit',
+    icon: 'edit',
+    action: (row) => {
+      openEditTaskModal(row)
     }
   },
   {
@@ -481,7 +500,64 @@ const pickerValue = computed({
   set: (val) => updateSelectedDay(val)
 })
 
-const addTask = () => {
+const openAddTaskModal = () => {
+  editingTask.value = null
+  newTaskLabel.value = ''
+  newTaskDescription.value = ''
+  recurrenceType.value = 'none'
+  addTaskModalRef.value?.openModal()
+}
+
+const openEditTaskModal = (task) => {
+  if (!task) return
+  editingTask.value = task
+  newTaskLabel.value = task.label || ''
+  newTaskDescription.value = task.description || ''
+
+  if (task.date?.recurringRules && task.date.recurringRules.length > 0) {
+    const rule = task.date.recurringRules[0]
+    if (rule.unit === 'year') {
+      recurrenceType.value = 'yearly'
+      if (rule.daysOfYear && rule.daysOfYear.length > 0) {
+        const d = rule.daysOfYear[0]
+        const yr = selectedDay.value ? selectedDay.value.getFullYear() : 2026
+        const newDate = new Date(yr, d.month - 1, d.day)
+        newDate.setHours(0, 0, 0, 0)
+        selectedDay.value = newDate
+      }
+    } else if (rule.unit === 'month') {
+      recurrenceType.value = 'monthly'
+      if (rule.daysOfMonth && rule.daysOfMonth.length > 0) {
+        const d = rule.daysOfMonth[0]
+        const yr = selectedDay.value ? selectedDay.value.getFullYear() : 2026
+        const mo = selectedDay.value ? selectedDay.value.getMonth() : 0
+        const newDate = new Date(yr, mo, d)
+        newDate.setHours(0, 0, 0, 0)
+        selectedDay.value = newDate
+      }
+    } else {
+      recurrenceType.value = 'none'
+    }
+  } else {
+    recurrenceType.value = 'none'
+    const dateStr = task.date?.startDate || task.startDate
+    if (dateStr && typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      updateSelectedDay(dateStr)
+    }
+  }
+
+  addTaskModalRef.value?.openModal()
+}
+
+const closeAddTaskModal = () => {
+  editingTask.value = null
+  newTaskLabel.value = ''
+  newTaskDescription.value = ''
+  recurrenceType.value = 'none'
+  addTaskModalRef.value?.closeModal()
+}
+
+const saveTask = () => {
   if (!newTaskLabel.value || newTaskLabel.value.trim() === '') return
   
   const dateStr = formatDate(selectedDay.value)
@@ -509,33 +585,78 @@ const addTask = () => {
 
   const startDateVal = dateObj.startDate || (recurrenceType.value === 'yearly' ? 'Recurring (year)' : 'Recurring (month)')
 
-  const newTask = Object.freeze({
-    id: markedDays.value.length,
-    date: dateObj,
-    startDate: startDateVal,
-    type: 'success',
-    label: newTaskLabel.value,
-    description: newTaskDescription.value
-  })
+  if (editingTask.value) {
+    const oldTask = editingTask.value
+    const updatedTask = Object.freeze({
+      ...oldTask,
+      date: dateObj,
+      startDate: startDateVal,
+      label: newTaskLabel.value.trim(),
+      description: newTaskDescription.value
+    })
 
-  registerDayTask(newTask, dayTaskMapping)
+    // Clean up old task from mapping
+    const oldKey = oldTask.startDate || oldTask.date?.startDate
+    if (oldKey && dayTaskMapping[oldKey]) {
+      dayTaskMapping[oldKey] = dayTaskMapping[oldKey].filter(t => t.id !== oldTask.id)
+    }
+    for (let i = recurringTasks.length - 1; i >= 0; i--) {
+      if (recurringTasks[i].id === oldTask.id) {
+        recurringTasks.splice(i, 1)
+      }
+    }
 
-  isInternalUpdate = true
-  markedDays.value = Object.freeze([
-    ...markedDays.value,
-    newTask
-  ])
+    registerDayTask(updatedTask, dayTaskMapping)
+
+    isInternalUpdate = true
+    markedDays.value = Object.freeze(markedDays.value.map(t => t.id === oldTask.id ? updatedTask : t))
+
+    if (selectedTask.value && selectedTask.value.id === oldTask.id) {
+      selectedTask.value = updatedTask
+    }
+
+    if (tasksForClickedDate.value.length > 0) {
+      tasksForClickedDate.value = tasksForClickedDate.value.map(t => t.id === oldTask.id ? updatedTask : t)
+    }
+
+    editingTask.value = null
+  } else {
+    const newTask = Object.freeze({
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      date: dateObj,
+      startDate: startDateVal,
+      type: 'success',
+      label: newTaskLabel.value.trim(),
+      description: newTaskDescription.value
+    })
+
+    registerDayTask(newTask, dayTaskMapping)
+
+    isInternalUpdate = true
+    markedDays.value = Object.freeze([
+      ...markedDays.value,
+      newTask
+    ])
+  }
   
   newTaskLabel.value = ''
   newTaskDescription.value = ''
   recurrenceType.value = 'none'
 }
 
-const addTaskAndClose = () => {
-  addTask()
+const saveTaskAndClose = () => {
+  saveTask()
   if (addTaskModalRef.value) {
     addTaskModalRef.value.closeModal()
   }
+}
+
+const addTask = () => {
+  saveTask()
+}
+
+const addTaskAndClose = () => {
+  saveTaskAndClose()
 }
 
 watch(selectedDay, (newVal, oldVal) => {
@@ -559,6 +680,7 @@ const updateSelectedDay = (val) => {
     const parts = val.split('-')
     if (parts.length === 3) {
       newDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+      newDate.setHours(0, 0, 0, 0)
     }
   } else if (typeof val === 'number') {
     newDate = new Date(val)
@@ -604,5 +726,8 @@ const selectTaskFromMultiple = (task) => {
 .form-label {
   font-size: 0.85rem;
   font-weight: 600;
+}
+.monthly-view{
+	width: auto;
 }
 </style>

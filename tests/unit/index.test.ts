@@ -251,4 +251,185 @@ describe('Index Page', () => {
     expect(filter.active).toBe(true)
     expect(wrapper.vm.currentDateFilter).toBeNull()
   })
+
+  it('has Edit action in rowActions only and preserves View action', () => {
+    const wrapper = mount(Index, {
+      global: {
+        stubs: {
+          NuxtLayout: { template: '<div><slot /></div>' },
+          KGrid: { template: '<div><slot /></div>' },
+          KTabs: true,
+          KTabItem: true,
+          KPanel: true,
+          KCalendar: true,
+          KTextbox: true,
+          KDatatable: true,
+          KModal: true,
+          KDatePicker: true,
+          KTextarea: true,
+          KButton: true
+        }
+      }
+    })
+
+    const viewAction = wrapper.vm.rowActions.find((a: any) => a.label === 'View')
+    const editAction = wrapper.vm.rowActions.find((a: any) => a.label === 'Edit')
+    const deleteAction = wrapper.vm.rowActions.find((a: any) => a.label === 'Delete')
+
+    expect(viewAction).toBeDefined()
+    expect(viewAction.icon).toBe('eye')
+    expect(editAction).toBeDefined()
+    expect(editAction.icon).toBe('edit')
+    expect(deleteAction).toBeDefined()
+
+    // Ensure bulkActions does NOT contain Edit
+    const bulkEditAction = wrapper.vm.bulkActions.find((a: any) => a.label === 'Edit')
+    expect(bulkEditAction).toBeUndefined()
+  })
+
+  it('opens upsert modal in edit mode and updates existing task', async () => {
+    const wrapper = mount(Index, {
+      global: {
+        stubs: {
+          NuxtLayout: { template: '<div><slot /></div>' },
+          KGrid: { template: '<div><slot /></div>' },
+          KTabs: true,
+          KTabItem: true,
+          KPanel: true,
+          KCalendar: true,
+          KTextbox: true,
+          KDatatable: true,
+          KModal: {
+            template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
+            methods: { openModal() {}, closeModal() {} }
+          },
+          KDatePicker: true,
+          KTextarea: true,
+          KButton: true
+        }
+      }
+    })
+
+    // Create a task first
+    wrapper.vm.selectedDay = new Date(2026, 9, 10)
+    wrapper.vm.newTaskLabel = 'Original Task Name'
+    wrapper.vm.newTaskDescription = 'Original Description'
+    wrapper.vm.recurrenceType = 'none'
+    wrapper.vm.saveTask()
+
+    const task = (wrapper.vm.markedDays || []).find((t: any) => t.label === 'Original Task Name')
+    expect(task).toBeDefined()
+    const originalId = task.id
+
+    // Trigger Edit rowAction
+    const editAction = wrapper.vm.rowActions.find((a: any) => a.label === 'Edit')
+    expect(editAction).toBeDefined()
+    editAction.action(task)
+
+    // Check modal editing state
+    expect(wrapper.vm.isEditing).toBe(true)
+    expect(wrapper.vm.editingTask).toBe(task)
+    expect(wrapper.vm.newTaskLabel).toBe('Original Task Name')
+    expect(wrapper.vm.newTaskDescription).toBe('Original Description')
+
+    // Modify task details
+    wrapper.vm.newTaskLabel = 'Updated Task Name'
+    wrapper.vm.newTaskDescription = 'Updated Description'
+    wrapper.vm.selectedDay = new Date(2026, 9, 15)
+
+    // Save and close
+    wrapper.vm.saveTaskAndClose()
+
+    expect(wrapper.vm.isEditing).toBe(false)
+    expect(wrapper.vm.editingTask).toBeNull()
+
+    // Find the updated task in markedDays
+    const updated = (wrapper.vm.markedDays || []).find((t: any) => t.id === originalId)
+    expect(updated).toBeDefined()
+    expect(updated.label).toBe('Updated Task Name')
+    expect(updated.description).toBe('Updated Description')
+    expect(updated.startDate).toBe('2026-10-15')
+
+    // Ensure dayTaskMapping was updated: old date removed, new date has the updated task
+    const oldDayTasks = wrapper.vm.getTasksForDate(new Date(2026, 9, 10))
+    expect(oldDayTasks.some((t: any) => t.id === originalId)).toBe(false)
+
+    const newDayTasks = wrapper.vm.getTasksForDate(new Date(2026, 9, 15))
+    expect(newDayTasks.some((t: any) => t.id === originalId)).toBe(true)
+  })
+
+  it('resets editing state when openAddTaskModal or closeAddTaskModal is called', () => {
+    const wrapper = mount(Index, {
+      global: {
+        stubs: {
+          NuxtLayout: { template: '<div><slot /></div>' },
+          KGrid: { template: '<div><slot /></div>' },
+          KTabs: true,
+          KTabItem: true,
+          KPanel: true,
+          KCalendar: true,
+          KTextbox: true,
+          KDatatable: true,
+          KModal: {
+            template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
+            methods: { openModal() {}, closeModal() {} }
+          },
+          KDatePicker: true,
+          KTextarea: true,
+          KButton: true
+        }
+      }
+    })
+
+    const sampleTask = { id: 999, label: 'Sample', description: 'Desc', startDate: '2026-03-28' }
+    wrapper.vm.openEditTaskModal(sampleTask)
+    expect(wrapper.vm.isEditing).toBe(true)
+    expect(wrapper.vm.editingTask).toStrictEqual(sampleTask)
+
+    // Calling openAddTaskModal resets to add mode
+    wrapper.vm.openAddTaskModal()
+    expect(wrapper.vm.isEditing).toBe(false)
+    expect(wrapper.vm.editingTask).toBeNull()
+    expect(wrapper.vm.newTaskLabel).toBe('')
+
+    // Set edit again, then closeAddTaskModal
+    wrapper.vm.openEditTaskModal(sampleTask)
+    expect(wrapper.vm.isEditing).toBe(true)
+    wrapper.vm.closeAddTaskModal()
+    expect(wrapper.vm.isEditing).toBe(false)
+    expect(wrapper.vm.editingTask).toBeNull()
+  })
+
+  it('provides definedDays to both main calendar and upsert modal datepicker', () => {
+    const wrapper = mount(Index, {
+      global: {
+        stubs: {
+          NuxtLayout: { template: '<div><slot /></div>' },
+          KGrid: { template: '<div><slot /></div>' },
+          KTabs: { template: '<div><slot /></div>' },
+          KTabItem: { template: '<div><slot /></div>' },
+          KPanel: { template: '<div><slot /></div>' },
+          KCalendar: { name: 'KCalendar', props: ['definedDays', 'markedDays'], template: '<div class="k-calendar" />' },
+          KTextbox: true,
+          KDatatable: true,
+          KModal: {
+            template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
+            methods: { openModal() {}, closeModal() {} }
+          },
+          KDatePicker: { name: 'KDatePicker', props: ['definedDays', 'calendarDefinedDays', 'markedDays', 'calendarMarkedDays'], template: '<div class="k-date-picker" />' },
+          KTextarea: true,
+          KButton: true
+        }
+      }
+    })
+
+    expect(wrapper.vm.definedDays).toBeDefined()
+    expect(wrapper.vm.definedDays.length).toBeGreaterThan(0)
+
+    const calendar = wrapper.findComponent({ name: 'KCalendar' })
+    expect(calendar.props('definedDays')).toEqual(wrapper.vm.definedDays)
+
+    const datePicker = wrapper.findComponent({ name: 'KDatePicker' })
+    expect(datePicker.props('definedDays') || datePicker.props('calendarDefinedDays')).toEqual(wrapper.vm.definedDays)
+  })
 })
