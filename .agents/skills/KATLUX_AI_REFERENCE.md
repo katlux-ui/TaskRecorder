@@ -395,8 +395,8 @@ const countries = [
 | `showClear` | `boolean` | `false` | Show clear icon in the textbox |
 | `placeholder` | `string` | `''` | Placeholder text |
 | `disabled` | `boolean` | `false` | Disable interactions |
-| `calendarMarkedDays`| `IMarkedDay[]` | `[]` | Event dots on calendar |
-| `calendarDefinedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
+| `markedDays`| `IMarkedDay[]` | `[]` | Event dots on calendar |
+| `definedDays`| `IDefinedDay[]`| `[]` | Styling for specific days |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below input |
 
@@ -410,10 +410,12 @@ const countries = [
 | `KDateTimePicker` | `timeFormat` | `string` | `'HH:mm'` | Internal time list format |
 | `KDateTimePicker` | `timeStep` | `number` | `30` | Minute selection interval |
 
-#### 2.2.1 Calendar Customization (Shared)
-`KDatePicker`, `KDateTimePicker`, and `KCalendar` all support advanced customization via these props:
-- **`calendarMarkedDays`**: Highlighting specific dates with dots.
-- **`calendarDefinedDays`**: Applying custom styles (e.g., coloring weekends) or disabling specific days.
+#### 2.2.1 Unified Calendar Customization Props (`markedDays` & `definedDays`)
+All calendar-based components (`KCalendar`, `KDatePicker`, and `KDateTimePicker`) share a unified prop interface:
+- **`markedDays`**: `IMarkedDay[]` *(default: `[]`)* — Highlighting specific dates with dots/badges.
+- **`definedDays`**: `IDefinedDay[]` *(default: `[]`)* — Applying custom styles (e.g., coloring weekends) or disabling specific dates.
+
+*(Note: `KHourPicker` is a time-only selector and does not accept calendar day props).*
 
 #### 2.2.2 Form & Input Validation Architecture
 Katlux provides a standardized, reactive validation system built directly into all form components (`KTextbox`, `KMaskTextbox`, `KTextarea`, `KCombobox`, `KRadiobox`, `KCheckbox`, `KDatePicker`, `KDateTimePicker`, `KTreePicker`, `KCompositeInput`).
@@ -550,14 +552,15 @@ KButton(type="primary" @click="submitForm") Submit
 | `columnHeaders` | `Record<string, string>` | `{}` | Maps field keys to human-readable labels |
 | `columnWidths` | `Record<string, string>` | `{}` | Maps field keys to CSS widths |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
-| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
-| `loading` | `boolean` | `false` | Manual loading state toggle |
-| `multiSelect` | `boolean` | `false` | Enable row checkboxes |
-| `selectable` | `boolean` | `false` | Enable row clicking for selection |
-| `idKey` | `string` | `'id'` | Unique identifier field |
-| `noDataText` | `string` | `'No data found'` | Message when dataset is empty |
+| `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows. **Automatically enables multi-selection checkboxes** on rows and the header select-all toggle when provided |
+| `cellSlots` | `Record<string, any>` | `undefined` | Custom cell slots map (alternative to template slots) |
+| `headerSlots` | `Record<string, any>` | `undefined` | Custom header slots map (alternative to template slots) |
 | `emptyStateText` | `string` | `'no result'` | Message when dataset is empty |
 | `emptyFilterStateText`| `string` | `'no result found for filter'` | Message when filtered dataset is empty |
+
+> [!NOTE]
+> **Row Selection & Checkboxes**: Multi-selection checkboxes on rows and the header select-all toggle are automatically activated whenever `:bulkActions` is passed with one or more action items. Selection state is automatically bound and synced to `dataProvider.selectedRows` and `dataProvider.selectAll`.
+
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
@@ -801,7 +804,7 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 | `IDataFilter` | Structured filter query | `{ operator: EDataFilterOperator, field: string \| IDataFilter[], active: boolean }` |
 | `IDataSort` | Sorting configuration | `{ field: string, direction: 'asc' \| 'desc' }` |
 | `IDataResult` | Standardized API response | `{ rowCount: number, rows: any[] }` |
-| `ECacheStrategy` | Caching persistence tiers | `Memory`, `Session`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
+| `ECacheStrategy` | Caching persistence tiers | `Memory`, `ServerSession`, `BrowserSession`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
 | `IDataProviderOptions` | Constructor configuration | See table in §3.2 |
 | `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function, icon?: string, iconOnly?: boolean, type?: string, visible?: Function }` |
 | `ITreeNode` | Tree node wrapper | `{ data: any, id: any, parentId: any, depth: number, hasChildren: boolean, isExpanded: boolean }` |
@@ -844,6 +847,8 @@ interface IDataResult<T = any> {
 | `urlPageParam` | `string` | `undefined` | URL query key for page sync (e.g. `'p'`) |
 | `cacheStrategy` | `ECacheStrategy` | `undefined` | Persistence engine |
 | `cacheLifetime` | `number` | `undefined` | Cache expiration in milliseconds |
+| `filterDebounce` | `number` | `300` | Debounce time in ms for `setFilter` |
+| `sortDebounce` | `number` | `200` | Debounce time in ms for `setSortList` |
 | `context` | `any` | `undefined` | Framework-agnostic SSR context (React SSR state, Next.js context, or Nuxt app instance) |
 | `nuxtApp` | `any` | `undefined` | *(Deprecated, use `context`)* Nuxt app instance for backward compatibility |
 | `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
@@ -863,8 +868,8 @@ interface IDataResult<T = any> {
 - **`SSR`**: `boolean` - Server-side rendering flag.
 
 #### Methods
-- **`setFilter(filter: IDataFilter | null)`**: Updates filter and resets to page 1.
-- **`setSortList(sort: IDataSort[])`**: Updates sorting and resets to page 1.
+- **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Updates filter and resets to page 1. Set `immediate: true` to bypass the 300ms debounce.
+- **`setSortList(sort: IDataSort[], immediate: boolean = false)`**: Updates sorting and resets to page 1.
 - **`setCurrentPage(page: number)`**: Direct page navigation.
 - **`setPageSize(size: number)`**: Updates items per page; resets to page 1.
 - **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` to force a fresh fetch.
@@ -962,9 +967,11 @@ export function UserTable() {
 
 #### `CFlatClientDataProvider`
 Manages local arrays with client-side logic.
-- **`setData(data: any[])`**: Loads the raw dataset into the provider.
+- **`setData(data: any[])`**: Loads the raw dataset into the provider, updates `rowMap`, and triggers initial page slicing.
 - **`allData`**: `Ref<any[]>` - The complete, unfiltered source dataset.
-- **`setFilter(filter: IDataFilter | null)`**: Applies a structured filter to the local dataset. Filtering is executed client-side using `useFilterLogic()`. Resets to page 1.
+- **`rowMap`**: `readonly TRow[]` - Reference map array maintaining the active filtered & sorted row references. When a page is requested, a portion of this array is served directly in $O(1)$ without re-evaluating filters or sorts.
+- **`updateMap()`**: Explicitly forces recalculation of the `rowMap` if items inside `allData` were modified in-place.
+- **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Applies a structured filter to the local dataset. Filtering is executed client-side using `evaluateFilter()` with zero-allocation performance. Resets to page 1.
 - **`filter`**: `Ref<IDataFilter | null>` - The currently active filter configuration.
 
 #### `CTreeClientDataProvider`
@@ -1225,11 +1232,12 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 > [!NOTE]
 > All `CacheProvider` methods are asynchronous and return a **Promise**. This is required to support non-blocking storage engines like **IndexedDB**.
 
-- **Supported Strategies & Execution Scopes**: 
+- **Supported Strategies & Execution Scopes**:
   - **Server-Side Caches (Stateful Node.js Runtimes)**:
     - `Application`: Global server-level cache (`CApplicationCache`). Shared across all visitors on the Node.js server (e.g. homepage featured product lists). Never hydrated to the client. Note: In-memory server caches are not supported on stateless/serverless runtimes (e.g. Cloudflare Workers).
-    - `Session`: Per-session server-side in-memory cache (`CSessionCache`). Emulates traditional server sessions (PHP-style) keyed by session ID. Confined strictly to the server; never hydrated to the client. Note: Not supported on stateless/serverless runtimes.
+    - `ServerSession`: Per-session server-side in-memory cache (`CServerSessionCache`). Emulates traditional server sessions (PHP-style) keyed by session ID. Confined strictly to the server — all methods are server-only with zero client execution paths. Never hydrated to the client. Uses lazy TTL eviction on `get()` and bounded LRU eviction (`MAX_SERVER_SESSIONS = 5000`) on `set()` — no background timers. Note: Not supported on stateless/serverless runtimes.
   - **Client-Side Caches (Browser Execution)**:
+    - `BrowserSession`: Tab-lifetime browser cache (`CBrowserSessionCache`). Backed by `window.sessionStorage` with prefix `'bscache:'`. On the server during SSR, `set()` writes only to the SSR context payload; on first client-side `get()` miss, the entry is promoted from the payload into `sessionStorage` (hydration). All other server-side methods are no-ops.
     - `Memory`: In-memory storage (`CMemoryCache`). Kept in client memory; cleared on page reload. On the server, strictly scoped to the per-request SSR payload for client hydration.
     - `LocalStorage`: Browser `localStorage` (`CLocalStorageCache`). Persistent across browser restarts and tabs.
     - `IndexedDB`: Large-scale browser storage (`CIndexedDBCache`, managed via `KatluxIndexedDB`).

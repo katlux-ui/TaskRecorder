@@ -4,10 +4,7 @@ KGrid.layout(direction="column" align="stretch")
 		template(#header)
 			KGrid(justify="space-between" align="center")
 				h1 TaskRecorder
-				KGrid(no-gap align="center" gap="10px")
-					KCombobox.preset-combobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect)
-					KButton(type="primary" size="small") Dashboard
-					KButton(type="light" size="small") Settings
+				KCombobox.preset-combobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect)
 		main
 			slot
 </template>
