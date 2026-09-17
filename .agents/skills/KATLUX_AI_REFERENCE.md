@@ -59,12 +59,12 @@ The following table lists all official Katlux packages, their current versions, 
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.112` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.101` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.94` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.25` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.94` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.94` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.116` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.104` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.95` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.26` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.95` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.95` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@alpha` tag on NPM. Always append `@alpha` or the specific version tag when adding dependencies.
@@ -74,6 +74,41 @@ The following table lists all official Katlux packages, their current versions, 
 ## 2. Component Reference
 
 ### 2.1. Layout & Containers
+
+#### `KLayout`
+- **Purpose**: Unified, slot-driven top-level application layout container. Adapts automatically based on slot presence (`header`, `aside`, `main`, `footer`) and dynamically forwards all slots to preset implementations.
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `header` | None | Top application header, navigation bar, and branding |
+| `aside` | None | Sidebar / navigation tree / contextual drawer. When omitted, aside column collapses automatically and `main` expands to 100% width |
+| `main` | None | Main application content area. If `#main` is not explicitly named, the default slot falls back here |
+| `footer` | None | Application footer, status bar, and legal notices |
+| `[custom]` | Dynamic | Any custom slot (`toolbar`, `statusbar`, `banner`, etc.) dynamically forwarded to preset components |
+- **Presence-Based Adaptation**:
+  No `variant` prop is needed. When `#aside` is not passed (e.g. checkout, login, or canvas view), `KLayout` automatically collapses the aside grid column and expands `#main` to full width.
+- **Example Usage (Pug)**:
+```pug
+// Standard App Layout
+KLayout
+  template(#header)
+    AppHeader
+  template(#aside)
+    TreeNavigation
+  template(#main)
+    NuxtPage
+  template(#footer)
+    AppFooter
+
+// Checkout / Full-Width (omitting #aside)
+KLayout
+  template(#header)
+    CheckoutHeader
+  template(#main)
+    CheckoutForm
+  template(#footer)
+    CheckoutFooter
+```
 
 #### `KGrid`
 - **Purpose**: Flexbox-based layout container.
@@ -113,27 +148,63 @@ The following table lists all official Katlux packages, their current versions, 
 | `footer` | None | Bottom action/info area |
 
 #### `KAccordion` / `KAccordionItem`
-- **Purpose**: Collapsible content sections.
+- **Purpose**: Collapsible content sections with two-way data binding (`v-model`) support.
 - **KAccordion Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `v-model` / `modelValue` | `string \| string[] \| number \| number[]` | `undefined` | ID or array of IDs of active open panel(s) with two-way binding |
 | `multiOpen` | `boolean` | `false` | Allow multiple items open simultaneously |
+- **KAccordion Events**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `(value: string \| string[] \| number \| number[])` | Emitted when open panel ID(s) change |
+| `@change` | `(value: string \| string[] \| number \| number[])` | Emitted when open panel ID(s) change |
 - **KAccordionItem Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `id` | `string \| number` | auto index | Identifier matching `v-model` |
 | `title` | `string` | **Required** | Header text |
-| `isOpen` | `boolean` | `false` | Initial expansion state |
+| `isOpen` | `boolean` | `false` | Initial expansion state (uncontrolled mode) |
 - **Slots**: `default` (Content inside the item).
+- **Example Usage (Pug)**:
+```pug
+KAccordion(v-model="activeSection")
+  KAccordionItem(id="general" title="General Settings")
+    p Settings content
+  KAccordionItem(id="security" title="Security")
+    p Security content
+```
 
 #### `KTabs` / `KTabItem`
-- **Purpose**: Tabbed navigation container.
-- **KTabs**: Automatically processes `KTabItem` children.
+- **Purpose**: Tabbed navigation container with built-in two-way binding support.
+- **KTabs Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `v-model` / `modelValue` | `number \| string` | `undefined` | Active tab value, name, title, or 0-based numeric index with two-way binding |
+| `v-model:activeTab` / `activeTab` | `number \| string` | `undefined` | Alternative explicit named property for two-way binding |
+- **KTabs Events**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `(val: number \| string)` | Fired when active tab changes (for `v-model`) |
+| `@update:activeTab` | `(val: number \| string)` | Fired when active tab changes (for `v-model:activeTab`) |
+| `@change` | `(val: number \| string)` | Fired whenever active tab is toggled |
 - **KTabItem Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `title` | `string` | **Required** | Tab button label |
-| `isOpen` | `boolean` | `false` | If true, this tab is active by default |
+| `isOpen` | `boolean` | `false` | If true, this tab is active by default in uncontrolled mode |
+| `value` | `string \| number` | `undefined` | Custom identifier emitted when selected |
+| `name` | `string` | `undefined` | Optional name identifier for matching |
 - **Slots**: `default` (Content shown when tab is active).
+- **Example Usage (Pug)**:
+```pug
+// Two-Way Binding with v-model
+KTabs(v-model="activeTab")
+  KTabItem(title="Profile" value="profile")
+    p Profile content
+  KTabItem(title="Settings" value="settings")
+    p Settings content
+```
 
 #### `MultiTabs`
 - **Purpose**: Manage complex layouts involving multiple tabs and vertical split screens dynamically.
@@ -157,12 +228,19 @@ The following table lists all official Katlux packages, their current versions, 
   - **`MultiTabsTab`**: `{ id: string, title: string, isOpen: boolean }`
 
 #### `KModal`
-- **Purpose**: Centered overlay dialog managed via template refs.
+- **Purpose**: Centered overlay dialog supporting both two-way `v-model` visibility and programmatic template ref controls.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `v-model` / `modelValue` | `boolean` | `false` | Controls dialog visibility with two-way data binding |
 | `closeOnOutsideClick` | `boolean` | `true` | Whether to close when clicking the backdrop |
-- **Usage**: Define a `ref` on the component to call its methods.
+
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `(opened: boolean)` | Emitted when modal visibility toggles |
+
+- **Usage**: Use two-way binding (`v-model="isOpen"`) or define a `ref` to call instance methods:
 - **Methods (Exposed via `ref`)**:
 | Method | Params | Description |
 | --- | --- | --- |
@@ -243,16 +321,33 @@ The following table lists all official Katlux packages, their current versions, 
 | `default` | None | Fallback for the label area |
 
 #### `KSlider` / `KRangeSlider`
-- **Props**:
-| Prop | Type | Default | Description |
+- **KSlider Props & Events**:
+| Prop / Event | Type | Default | Description |
 | --- | --- | --- | --- |
-| `label` | `string` | `''` | There will be a label. |
-| `v-model` | `number` | `0` | (**Slider**) Current value |
-| `v-model:minValue` | `number` | `0` | (**Range**) Min bound |
-| `v-model:maxValue` | `number` | `100` | (**Range**) Max bound |
+| `label` | `string` | `''` | Slider label |
+| `v-model` / `modelValue` | `number` | `0` | Primary two-way binding value |
+| `v-model:value` / `value` | `number` | `undefined` | Legacy two-way binding value |
 | `min` | `number` | `0` | Minimum possible value |
 | `max` | `number` | `100` | Maximum possible value |
 | `step` | `number` | `1` | Increment step |
+| `disabled` | `boolean` | `false` | Disables slider |
+| `@update:modelValue` | `(val: number)` | - | Emitted when slider value changes |
+| `@update:value` | `(val: number)` | - | Emitted when slider value changes |
+
+- **KRangeSlider Props & Events**:
+| Prop / Event | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | `string` | `''` | Range slider label |
+| `v-model` / `modelValue` | `[number, number] \| number[]` | `undefined` | Tuple `[min, max]` two-way binding both handles |
+| `v-model:minValue` / `minValue` | `number` | `0` | Lower range handle bound |
+| `v-model:maxValue` / `maxValue` | `number` | `100` | Upper range handle bound |
+| `min` | `number` | `0` | Minimum possible value |
+| `max` | `number` | `100` | Maximum possible value |
+| `step` | `number` | `1` | Increment step |
+| `disabled` | `boolean` | `false` | Disables range slider |
+| `@update:modelValue` | `(val: [number, number])` | - | Emitted when either handle moves |
+| `@update:minValue` | `(val: number)` | - | Emitted when lower handle moves |
+| `@update:maxValue` | `(val: number)` | - | Emitted when upper handle moves |
 
 #### `KMaskTextbox`
 - **Props**:
@@ -280,6 +375,7 @@ The following table lists all official Katlux packages, their current versions, 
 | `multiSelect` | `boolean` | `false` | Allow multiple selections |
 | `searchbox` | `boolean` | `false` | Enable live search |
 | `searchPlaceholder` | `string` | `'Search...'` | Placeholder for the search input |
+| `v-model:searchtext` / `searchtext` | `string` | `''` | Live search input text with two-way binding |
 | `closeOnSelect` | `boolean` | `false` | Auto-close dropdown on selection |
 | `maxSelectedDisplay`| `number \| string \| boolean` | `false` | Max items to show in chip format (useful in `multiSelect` to limit chip layout growth and prevent UI overflow; displays `+N` for overflow items) |
 | `disabled` | `boolean` | `false` | Disable interaction |
@@ -292,6 +388,18 @@ The following table lists all official Katlux packages, their current versions, 
 | `virtualScroll` | `boolean` | `true` | Enables virtual DOM windowing and virtual pagination on scroll |
 | `itemHeight` | `number` | `40` | Fixed height in pixels for each option item during virtual scrolling |
 | `buffer` | `number` | `5` | Number of extra buffered items rendered outside visible viewport |
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `(val: any)` | Emitted when selection changes |
+| `@update:isOptionsOpen` | `(open: boolean)` | Emitted when dropdown visibility changes |
+| `@update:searchtext` | `(text: string)` | Emitted when search input changes (`v-model:searchtext`) |
+| `@scroll-state-change` | `(state: IVirtualScrollState)` | Emitted when virtual scroll window updates (`{ startIndex, endIndex, visibleCount, totalCount, scrollTop }`) |
+| `@change` | `(val: any)` | Emitted on option selection |
+- **Exposed Properties (via `ref`)**:
+| Property | Type | Description |
+| --- | --- | --- |
+| `virtualScrollState` | `ComputedRef<IVirtualScrollState>` | Active windowing indices and scroll offset for virtual state tracking/Pinia persistence |
 
 > [!TIP]
 > **Virtual Scrolling & Virtual Pagination**: `KCombobox` automatically handles pagination when bound to a paginated `ADataProvider` (`pageSize > 0`). As the user scrolls down the dropdown list, nearing the bottom automatically triggers `dataProvider.setCurrentPage(currentPage + 1)` and appends the incoming page to the option list seamlessly. Only visible items (plus buffer) are rendered in the DOM, keeping DOM node count minimal and scrolling at 60fps even with thousands of items. Searching via `searchbox` resets pagination to page 1 automatically.
@@ -557,6 +665,22 @@ KButton(type="primary" @click="submitForm") Submit
 | `headerSlots` | `Record<string, any>` | `undefined` | Custom header slots map (alternative to template slots) |
 | `emptyStateText` | `string` | `'no result'` | Message when dataset is empty |
 | `emptyFilterStateText`| `string` | `'no result found for filter'` | Message when filtered dataset is empty |
+| `v-model:currentPage` / `currentPage` | `number` | `undefined` | Current page number with two-way sync to provider |
+| `v-model:pageSize` / `pageSize` | `number` | `undefined` | Page size number with two-way sync to provider |
+| `v-model:filter` / `filter` | `IDataFilter \| null` | `undefined` | Active filter object with two-way sync |
+| `v-model:sortList` / `sortList` | `IDataSort[]` | `undefined` | Active sort definitions with two-way sync |
+| `v-model:selectedRows` / `selectedRows`| `any[]` | `undefined` | Array of currently selected row objects |
+| `v-model:selectAll` / `selectAll` | `boolean` | `undefined` | Header select-all boolean state |
+
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:currentPage` | `(page: number)` | Emitted when page changes |
+| `@update:pageSize` | `(size: number)` | Emitted when page size changes |
+| `@update:filter` | `(filter: IDataFilter \| null)` | Emitted when filter changes |
+| `@update:sortList` | `(sortList: IDataSort[])` | Emitted when sorting changes |
+| `@update:selectedRows` | `(rows: any[])` | Emitted when selected rows array changes |
+| `@update:selectAll` | `(all: boolean)` | Emitted when selectAll state changes |
 
 > [!NOTE]
 > **Row Selection & Checkboxes**: Multi-selection checkboxes on rows and the header select-all toggle are automatically activated whenever `:bulkActions` is passed with one or more action items. Selection state is automatically bound and synced to `dataProvider.selectedRows` and `dataProvider.selectAll`.
@@ -571,12 +695,19 @@ KButton(type="primary" @click="submitForm") Submit
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `v-model` / `modelValue` | `Date \| string` | `undefined` | Selected date with two-way data binding |
+| `v-model:selectedDay` / `selectedDay` | `Date \| string` | `null` | Selected date (legacy two-way binding) |
 | `view` | `string` | `'month'` | `'month'` or `'week'` |
 | `viewCount` | `number` | `1` | Number of months/weeks shown |
 | `day` | `Date \| string`| `new Date()` | Active focus date |
 | `markedDays` | `IMarkedDay[]` | `[]` | Events/Dots config |
 | `definedDays` | `IDefinedDay[]` | `[]` | Styling for specific days |
-- **Events**: `@dayClicked(date: Date, marked: IMarkedDay[])`
+- **Events**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `(date: Date \| string)` | Emitted when selected date changes (for `v-model`) |
+| `@update:selectedDay` | `(date: Date \| string)` | Emitted when selected date changes (for `v-model:selectedDay`) |
+| `@dayClicked` | `(date: Date, marked: IMarkedDay[])` | Emitted when a calendar day is clicked |
 
 #### `KGantt`
 - **Props**:
@@ -584,17 +715,44 @@ KButton(type="primary" @click="submitForm") Submit
 | --- | --- | --- | --- |
 | `dataProvider` | `ADataProvider` | **Required** | Resource data source |
 | `columns` | `ITreeViewColumn[]`| **Required** | Left-side resource columns |
-| `startDate` | `Date \| string` | Now - 15d | Timeline start |
-| `endDate` | `Date \| string` | Now + 45d | Timeline end |
-| `mode` | `string` | `'date'` | `'date'` or `'numeric'` |
-| `snapTo` | `string` | `'day'` | Drag snapping |
+| `treeColumnIndex` | `number` | `0` | Column index displaying the hierarchical tree expander |
+| `startDate` | `Date \| string` | Now - 15d | Timeline start date (date mode) |
+| `endDate` | `Date \| string` | Now + 45d | Timeline end date (date mode) |
+| `startingPoint` | `number` | `undefined` | Timeline starting integer (numeric mode) |
+| `endingPoint` | `number` | `undefined` | Timeline ending integer (numeric mode) |
+| `mode` | `string` | `'date'` | Timeline mode: `'date'` or `'numeric'` |
+| `snapTo` | `string` | `'day'` | Drag snapping unit |
+| `editable` | `boolean` | `true` | Enables interactive dragging and resizing of tasks |
+| `taskMapping` | `any` | `undefined` | Custom mapping definition for task data structure |
+| `resourceTypeField`| `string` | `undefined` | Field identifying resource row classification |
+| `taskTypeField` | `string` | `undefined` | Field identifying individual task classifications |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action buttons |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `idKey` | `string` | `'id'` | Unique identifier field |
+| `v-model:selectedRows` / `selectedRows` | `any[]` | `[]` | Selected resource rows |
+| `v-model:selectAll` / `selectAll` | `boolean` | `false` | Global select all |
+| `v-model:task` | `any` | `null` | Selected task |
 
 #### `KPagination`
-- **Props**: `dataProvider` (Required). Synchronizes with the provider's `currentPage` and `pageSize`.
+- **Purpose**: Pagination controls. Operates either connected directly to an `ADataProvider` or in standalone mode with two-way `v-model` binding.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider` | `undefined` | Optional data provider. When provided, automatically synchronizes with provider page and page size |
+| `v-model` / `modelValue` | `number` | `1` | Active page number (standalone or override) |
+| `v-model:currentPage` / `currentPage` | `number` | `1` | Explicit named prop for active page number |
+| `v-model:pageSize` / `pageSize` | `number` | `10` | Items per page (standalone or override) |
+| `totalItems` | `number` | `undefined` | Total record count (required for standalone mode without `dataProvider`) |
+| `maxVisiblePages` | `number` | `10` | Maximum numeric page buttons shown |
+
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `(page: number)` | Emitted when page changes (`v-model`) |
+| `@update:currentPage` | `(page: number)` | Emitted when page changes (`v-model:currentPage`) |
+| `@update:pageSize` | `(size: number)` | Emitted when page size changes (`v-model:pageSize`) |
+| `@change` | `(page: number)` | Emitted when page changes |
 
 #### `KDataIterator`
 - **Purpose**: Flexible list iterator with support for custom row templates, pagination, and bulk actions.
@@ -606,9 +764,23 @@ KButton(type="primary" @click="submitForm") Submit
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 | `visibleFields` | `string[]` | `null` | Array of keys to expose |
 | `loading` | `boolean` | `false` | Manual loading state toggle |
-| `search` | `string` | `''` | Search string (maps to provider filter in consumer) |
-| `itemsPerPage` | `number` | `10` | Items per page |
-| `page` | `number` | `1` | Current page |
+| `v-model:search` / `search` | `string` | `''` | Search string with two-way binding |
+| `v-model:page` / `v-model:currentPage` / `page` | `number` | `1` | Current page with two-way binding |
+| `v-model:itemsPerPage` / `v-model:pageSize` / `itemsPerPage` | `number` | `10` | Items per page with two-way binding |
+| `v-model:selectedRows` / `selectedRows` | `any[]` | `[]` | Selected rows array with two-way binding |
+| `v-model:selectAll` / `selectAll` | `boolean` | `false` | Select-all boolean state with two-way binding |
+
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:page` | `(page: number)` | Emitted when page changes |
+| `@update:currentPage` | `(page: number)` | Emitted when page changes |
+| `@update:itemsPerPage`| `(size: number)` | Emitted when page size changes |
+| `@update:pageSize` | `(size: number)` | Emitted when page size changes |
+| `@update:search` | `(search: string)` | Emitted when search changes |
+| `@update:selectedRows`| `(rows: any[])` | Emitted when selection changes |
+| `@update:selectAll` | `(all: boolean)` | Emitted when selectAll toggles |
+
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
@@ -628,6 +800,7 @@ KButton(type="primary" @click="submitForm") Submit
 | `idKey` | `string` | `'id'` | Unique ID field |
 | `parentKey` | `string` | `'parentId'` | Parent reference field |
 | `expandedByDefault`| `boolean` | `false` | Whether branch nodes are expanded by default |
+| `v-model:expandedNodes` / `expandedNodes` | `(string \| number)[]` | `[]` | Array of expanded node IDs with two-way binding |
 | `rowActions` | `IKDatatableAction[]` | `[]` | Per-row action menu |
 | `bulkActions` | `IKDatatableAction[]` | `[]` | Global actions for selected rows |
 | `selectedRows` | `any[]` | `[]` | Currently selected rows (supports `v-model:selectedRows`) |
@@ -639,6 +812,7 @@ KButton(type="primary" @click="submitForm") Submit
 - **Events / Emits**:
 | Event | Payload | Description |
 | --- | --- | --- |
+| `@update:expandedNodes` | `value: (string \| number)[]` | Emitted when node expansion changes (`v-model:expandedNodes`) |
 | `@update:selectedRows` | `value: any[]` | Emitted when row selection changes (`v-model:selectedRows`) |
 | `@update:selectAll` | `value: boolean` | Emitted when select-all state toggles (`v-model:selectAll`) |
 - **Slots**:
@@ -648,7 +822,7 @@ KButton(type="primary" @click="submitForm") Submit
 | `#header-[field]` | `{ field: string }` | Custom header renderer for a column |
 
 #### `KTree`
-- **Purpose**: Hierarchical data display with toggle support.
+- **Purpose**: Hierarchical data display with toggle and search support.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -659,7 +833,16 @@ KButton(type="primary" @click="submitForm") Submit
 | `multiSelect` | `boolean` | `false` | Enable node checkboxes |
 | `isNodeSelected`| `Function` | `() => false` | Custom selection logic handler |
 | `selectable` | `boolean` | `false` | Enable node clicking for selection |
-| `searchtext` | `string` | `''` | Live filtering text |
+| `v-model` / `v-model:selectedNode` / `selectedNode` | `any` | `null` | Selected node with two-way binding |
+| `v-model:expandedNodes` / `expandedNodes` | `(string \| number)[]` | `[]` | Array of expanded node IDs with two-way binding |
+| `v-model:searchtext` / `searchtext` | `string` | `''` | Live filtering search text with two-way binding |
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `node: any` | Emitted when selected node changes (`v-model`) |
+| `@update:selectedNode` | `node: any` | Emitted when selected node changes (`v-model:selectedNode`) |
+| `@update:expandedNodes`| `nodes: (string \| number)[]` | Emitted when node expands or collapses (`v-model:expandedNodes`) |
+| `@update:searchtext` | `text: string` | Emitted when search text changes (`v-model:searchtext`) |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
@@ -674,6 +857,8 @@ KButton(type="primary" @click="submitForm") Submit
 | `label` | `string` | `''` | There will be a label. |
 | `v-model` | `any` | `null` | Selected node(s) |
 | `v-model:isOptionsOpen` | `boolean` | `false` | Controls the visibility of the dropdown |
+| `v-model:searchtext` / `searchtext` | `string` | `''` | Live search text with two-way binding |
+| `v-model:expandedNodes` / `expandedNodes` | `(string \| number)[]` | `[]` | Expanded node IDs with two-way binding |
 | `dataProvider` | `ADataProvider` | **Required** | Tree data provider |
 | `labelField` | `string` | **Required** | Field to display as label |
 | `valueField` | `string` | `null` | Optional. Field to bind v-model with (primitive). Falls back to `idKey`. |
@@ -690,6 +875,14 @@ KButton(type="primary" @click="submitForm") Submit
 | `loading` | `boolean` | `false` | Manual loading state toggle |
 | `validation` | `'success' \| 'warning' \| 'error' \| null` | `null` | Semantic validation state |
 | `validationText`| `string` | `''` | message to display below the picker |
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `value: any` | Emitted when selected node changes |
+| `@update:isOptionsOpen` | `open: boolean` | Emitted when dropdown opens/closes |
+| `@update:searchtext` | `text: string` | Emitted when search changes (`v-model:searchtext`) |
+| `@update:expandedNodes` | `nodes: (string \| number)[]` | Emitted when expansion changes (`v-model:expandedNodes`) |
+| `@change` | `node: any` | Emitted on selection change |
 - **Slots**: Forwards all slots to its internal `KTree` (e.g., `#item`, `#default`).
 
 #### `KHourSelect`
@@ -726,18 +919,25 @@ KButton(type="primary" @click="submitForm") Submit
 - **Testing Note**: `KIcon` resolves SVG components at runtime via Vite's `import.meta.glob`. In headless Vitest test environments, `import.meta.glob` is Vite-specific and resolves empty without a running dev server; unit tests (`KIcon.logic.spec.ts`) therefore validate pure sizing, dimension formatting, and default properties. Full SVG rendering is verified in browser E2E tests.
 
 #### `KAlert`
-- **Purpose**: Informational and feedback banner component supporting 4 semantic states and dismissible controls.
+- **Purpose**: Informational and feedback banner component supporting 4 semantic states, two-way visibility binding (`v-model`), and dismissible controls.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `type` | `'info' \| 'success' \| 'warning' \| 'danger'` | `'info'` | Semantic color variant and icon |
+| `v-model` / `modelValue` | `boolean` | `true` | Controls alert visibility with two-way data binding |
+| `type` | `'info' \| 'success' \| 'warning' \| 'danger'` | `'info'` | Semantic color variant and default icon |
 | `title` | `string` | `undefined` | Optional title header |
 | `dismissible` | `boolean` | `false` | When true, renders a dismiss button |
-- **Events**: `@dismiss` (triggered when close button is clicked).
+| `icon` | `string` | `undefined` | Custom icon name overriding default type icon |
+| `hideIcon` | `boolean` | `false` | When true, suppresses leading icon |
+- **Events**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:modelValue` | `(value: boolean)` | Emitted when alert visibility changes (e.g. dismissed) |
+| `@dismiss` | `()` | Emitted after the dismiss button is clicked |
 - **Slots**: `default` (alert body content).
 - **Example**:
   ```pug
-  KAlert(type="warning" title="Warning" :dismissible="true" @dismiss="onAlertDismiss")
+  KAlert(v-model="showAlert" type="warning" title="Warning" :dismissible="true" @dismiss="onAlertDismiss")
     span Your session is about to expire.
   ```
 
@@ -791,6 +991,193 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
     KIcon(:iconname="value === 'success' ? 'check' : 'close'")
     span {{ value }}
 ```
+
+---
+
+### 2.7. eCommerce Block Components (@katlux/block-ecommerce)
+
+#### `KProductList`
+- **Purpose**: Paginated, responsive product catalog display supporting grid and list layouts, item actions, skeleton loading, and two-way pagination synchronization.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider` | **Required** | Reactive data provider delivering product items |
+| `layout` | `'grid' \| 'list'` | `'grid'` | Display mode: grid or list |
+| `gridColumns` | `number \| string` | `4` | Number of columns in grid layout |
+| `gap` | `string` | `'1rem'` | CSS gap between product cards |
+| `locale` | `string` | `undefined` | Locale for currency/text formatting |
+| `emptyText` | `string` | `undefined` | Custom empty state message |
+| `rowActions` | `KProductRowAction[]`| `[]` | Action buttons (e.g. Add to Cart, Quick View) |
+| `v-model:currentPage` / `currentPage` | `number` | `undefined` | Active page with two-way binding |
+| `v-model:pageSize` / `pageSize` | `number` | `undefined` | Page size with two-way binding |
+
+- **Events / Emits**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@update:currentPage` | `(page: number)` | Emitted when page changes |
+| `@update:pageSize` | `(size: number)` | Emitted when page size changes |
+| `@page-change` | `(page: number)` | Emitted on page transition |
+
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `#default` | `{ item: KProductItemData, index: number }` | Custom card template (replaces `KProductListItem`) |
+| `#loading` | `{ loading: boolean }` | Custom loading skeleton state |
+| `#empty` | None | Custom empty results view |
+
+---
+
+### 2.8. Chart Block Components (@katlux/block-charts)
+
+Pre-built, responsive SVG charting components supporting animation, zoom, pan, tooltips, legends, and direct data provider integration.
+
+#### `KLineChart`
+- **Purpose**: Interactive multi-series line chart with optional smooth curves, markers, tooltips, and wheel navigation.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data provider or raw array of data points |
+| `xField` | `string` | `'x'` | Key for horizontal X-axis values |
+| `yField` | `string` | `'y'` | Key for vertical Y-axis values |
+| `seriesField` | `string` | `undefined` | Key for multi-series grouping |
+| `animated` | `boolean` | `true` | Enables path entrance animations |
+| `zoomable` | `boolean` | `true` | Enables drag-box and interactive zooming |
+| `wheelNavigation` | `boolean` | `true` | Enables scroll-wheel zooming and panning |
+| `maxZoom` | `number` | `10` | Maximum zoom magnification factor |
+| `colors` | `string[]` | `undefined` | Array of theme color hex/CSS codes |
+| `backgroundColor` | `string` | `undefined` | Chart canvas background |
+| `showLegend` | `boolean` | `true` | Displays color-coded legend |
+| `xAxisTitle` | `string` | `undefined` | Label displayed on X axis |
+| `yAxisTitle` | `string` | `undefined` | Label displayed on Y axis |
+
+#### `KAreaChart`
+- **Purpose**: Area chart component displaying volume/trends beneath lines with support for stacked and unstacked modes.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data provider or raw data array |
+| `xField` | `string` | `'x'` | Key for horizontal X-axis values |
+| `yField` | `string` | `'y'` | Key for vertical Y-axis values |
+| `seriesField` | `string` | `undefined` | Key for multi-series grouping |
+| `stacked` | `boolean` | `false` | When true, stacks series areas cumulatively |
+| `animated` | `boolean` | `true` | Enables path entrance animations |
+| `zoomable` | `boolean` | `true` | Enables interactive zooming |
+| `wheelNavigation` | `boolean` | `true` | Enables mouse-wheel zoom & pan |
+| `maxZoom` | `number` | `10` | Maximum zoom magnification factor |
+| `colors` | `string[]` | `undefined` | Color palette array |
+| `backgroundColor` | `string` | `undefined` | Canvas background |
+| `showLegend` | `boolean` | `true` | Displays legend |
+| `xAxisTitle` | `string` | `undefined` | Label displayed on X axis |
+| `yAxisTitle` | `string` | `undefined` | Label displayed on Y axis |
+
+#### `KBarChart`
+- **Purpose**: Versatile bar chart supporting simple, clustered, stacked, vertical, and horizontal orientations.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data source |
+| `categoryField` | `string` | `'category'` | Key for categorical axis labels |
+| `valueField` | `string` | `'value'` | Key for numeric bar lengths |
+| `groupField` | `string` | `undefined` | Key for clustering or stacking subgroups |
+| `orientation` | `'vertical' \| 'horizontal'` | `'vertical'` | Bar orientation direction |
+| `mode` | `'simple' \| 'clustered' \| 'stacked'` | `'simple'` | Grouping display mode |
+| `animated` | `boolean` | `true` | Bar height growth animation |
+| `zoomable` | `boolean` | `true` | Interactive zoom support |
+| `wheelNavigation` | `boolean` | `true` | Wheel zoom/pan support |
+| `maxZoom` | `number` | `10` | Max zoom factor |
+| `colors` | `string[]` | `undefined` | Color palette array |
+| `backgroundColor` | `string` | `undefined` | Canvas background |
+| `showLegend` | `boolean` | `true` | Displays legend |
+| `xAxisTitle` | `string` | `undefined` | Label on X axis |
+| `yAxisTitle` | `string` | `undefined` | Label on Y axis |
+
+#### `KPieChart`
+- **Purpose**: Pie and donut chart with animated arcs, slice highlights, percentages, and legend.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data source |
+| `labelField` | `string` | `'label'` | Slice category label key |
+| `valueField` | `string` | `'value'` | Numeric slice magnitude key |
+| `donut` | `boolean` | `false` | When true, renders with an inner cutout ring |
+| `animated` | `boolean` | `true` | Arc expansion animation |
+| `colors` | `string[]` | `undefined` | Slice color palette |
+| `backgroundColor` | `string` | `undefined` | Canvas background |
+| `showLegend` | `boolean` | `true` | Displays legend |
+| `title` | `string` | `undefined` | Chart title |
+
+#### `KScatterChart`
+- **Purpose**: Scatter and bubble chart plotting multi-dimensional coordinates with variable bubble sizes.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data source |
+| `xField` | `string` | `'x'` | Horizontal coordinate key |
+| `yField` | `string` | `'y'` | Vertical coordinate key |
+| `seriesField` | `string` | `undefined` | Series group key |
+| `sizeField` | `string` | `undefined` | Optional bubble diameter scale key |
+| `labelField` | `string` | `undefined` | Point tooltip label key |
+| `animated` | `boolean` | `true` | Point entrance animation |
+| `zoomable` | `boolean` | `true` | Interactive zoom support |
+| `wheelNavigation` | `boolean` | `true` | Wheel zoom/pan support |
+| `maxZoom` | `number` | `10` | Max zoom factor |
+| `colors` | `string[]` | `undefined` | Series color palette |
+| `backgroundColor` | `string` | `undefined` | Canvas background |
+| `showLegend` | `boolean` | `true` | Displays legend |
+| `xAxisTitle` | `string` | `undefined` | Label on X axis |
+| `yAxisTitle` | `string` | `undefined` | Label on Y axis |
+
+#### `KHeatMap`
+- **Purpose**: Two-dimensional matrix heat grid visualizing values with continuous color gradients.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `dataProvider` | `ADataProvider \| any[]` | `undefined` | Data source |
+| `rowField` | `string` | `'row'` | Vertical matrix row key |
+| `columnField` | `string` | `'column'` | Horizontal matrix column key |
+| `valueField` | `string` | `'value'` | Numeric matrix cell value key |
+| `colorLow` | `string` | `undefined` | Minimum intensity gradient color |
+| `colorHigh` | `string` | `undefined` | Maximum intensity gradient color |
+| `colors` | `string[]` | `undefined` | Custom multi-stop gradient array |
+| `backgroundColor` | `string` | `undefined` | Canvas background |
+| `showLegend` | `boolean` | `true` | Gradient legend bar |
+| `xAxisTitle` | `string` | `undefined` | Label on horizontal axis |
+| `yAxisTitle` | `string` | `undefined` | Label on vertical axis |
+
+- **Example Chart Usage (Pug)**:
+```pug
+KLineChart(
+  :dataProvider="salesProvider"
+  xField="date"
+  yField="revenue"
+  seriesField="channel"
+  :animated="true"
+  :zoomable="true"
+)
+```
+
+---
+
+### 2.9. Directives Reference
+
+#### `v-click-outside`
+- **Purpose**: Detects click events outside the host element. Supports standalone function callbacks as well as options objects with `extraInside` exceptions (selectors, elements, or predicate functions).
+- **Usage (Pug)**:
+```pug
+// Simple callback
+div(v-click-outside="closeDropdown")
+  p Dropdown Content
+
+// With extra inside exclusion (e.g., trigger button)
+div(v-click-outside="{ handler: closeDropdown, extraInside: '#open-btn' }")
+```
+
+#### Form Validation Directives & Semantic Classes
+- Form components automatically apply semantic class names matching validation state:
+  - `is-success`: Border and focus rings use `var(--success-500)`.
+  - `is-warning`: Border and focus rings use `var(--warning-500)`.
+  - `is-error`: Border and focus rings use `var(--danger-500)`.
+- Use universal validation props (`:validation="state"` and `:validationText="msg"`) across all input components.
 
 ---
 
@@ -876,46 +1263,66 @@ interface IDataResult<T = any> {
 - **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` is true.
 - **`subscribe(listener: (state) => void): () => void`**: Subscribes a listener to provider state updates. Returns an unsubscribe function.
 - **`notify()`**: Dispatches current state to all active subscribers.
-- **`getState()`**: Returns a snapshot object of the current provider state.
+- **`getState(): IDataProviderState<T>`**: Returns an immutable snapshot object of current state (`currentPage`, `pageSize`, `filter`, `sortList`, `selectedRows`, `selectAll`).
+- **`setState(partial: Partial<IDataProviderState<T>>, options?: IDataProviderSetStateOptions): void`**: Atomically updates provider state. Supports `{ silent: true }` to avoid auto-triggering data loads.
+- **`onStateChange(listener: TDataProviderStateChangeListener<T>): () => void`**: Subscribes specifically to state change events, providing an array of changed keys. Returns unsubscribe function.
+- **`serializeState(): string`**: Serializes active pagination, filters, and sorts to a URL query string (e.g. `page=2&pageSize=25`).
+- **`deserializeState(serialized: string, options?: IDataProviderSetStateOptions): void`**: Restores provider state from a URL query string.
 
 ---
 
-### 3.2.1. Vue 3 Integration: `useDataProvider` Composable
+### 3.2.1. Vue 3 Integration: `useDataProvider` Composable & Pinia Store Sync
 
-For idiomatic Vue 3 / Nuxt 3 applications, `@katlux/toolkit` provides the `useDataProvider` bridge composable:
+For idiomatic Vue 3 / Nuxt 3 applications, `@katlux/toolkit` provides the `useDataProvider` bridge composable with built-in bidirectional store syncing:
 
 ```typescript
 import { CFlatClientDataProvider } from '@katlux/providers'
 import { useDataProvider } from '#toolkit/composables/useDataProvider'
+import { useCatalogStore } from '~/stores/catalog'
+import { storeToRefs } from 'pinia'
 
 const provider = new CFlatClientDataProvider({ pageSize: 10 })
 provider.setData(users)
 
-// Idiomatic Vue 3 refs with automatic scope disposal (no SSR leaks):
+// Optional: Pass external Pinia store refs for bidirectional synchronization
+const store = useCatalogStore()
+const { currentPage, pageSize, filter, sortList, selectedRows, selectAll } = storeToRefs(store)
+
+// Idiomatic Vue 3 refs with automatic scope disposal (no SSR leaks) and recursion-safe two-way syncing:
 const {
-    pageData,        // Ref<T[]>
+    pageData,        // ShallowRef<T[]>
     rowCount,        // Ref<number>
     loading,         // Ref<boolean>
     error,           // Ref<any>
-    currentPage,     // Ref<number>
-    pageSize,        // Ref<number>
-    filter,          // Ref<IDataFilter | null>
-    sortList,        // Ref<IDataSort[]>
-    selectedRows,    // Ref<any[]>
-    selectAll,       // Ref<boolean>
+    currentPage,     // Ref<number> (synced with Pinia)
+    pageSize,        // Ref<number> (synced with Pinia)
+    filter,          // Ref<IDataFilter | null> (synced with Pinia)
+    sortList,        // Ref<IDataSort[]> (synced with Pinia)
+    selectedRows,    // Ref<any[]> (synced with Pinia)
+    selectAll,       // Ref<boolean> (synced with Pinia)
     setCurrentPage,  // (page: number) => void
     setPageSize,     // (size: number) => void
     setFilter,       // (filter: IDataFilter | null) => void
     setSortList,     // (sortList: IDataSort[]) => void
     refresh,         // (hardRefresh?: boolean) => Promise<void>
     loadPageData,    // (options?: { disableCache?: boolean }) => void
-} = useDataProvider(provider)
+    getState,        // () => IDataProviderState<T>
+    setState,        // (partial: Partial<IDataProviderState<T>>) => void
+} = useDataProvider(provider, {
+    currentPage,
+    pageSize,
+    filter,
+    sortList,
+    selectedRows,
+    selectAll
+})
 ```
 
 #### Why use `useDataProvider`?
 1. **Idiomatic Vue Reactivity**: Directly works with `watch()`, `computed()`, and template auto-unwrapping.
 2. **Lifecycle Safety**: Subscribes to the provider and automatically cleans up via `onScopeDispose()` when the component unmounts. This completely eliminates SSR memory leaks in Nuxt.
-3. **Component Compatibility**: Katlux components like `KDatatable` and `KCombobox` consume `useDataProvider` under the hood when given a provider instance via `:dataProvider="myProvider"`.
+3. **Pinia & URL Store Bridge**: Connect any external refs directly through `options`; bidirectional updates are guarded with internal recursion locks to prevent endless loops.
+4. **Component Compatibility**: Katlux components like `KDatatable`, `KCombobox`, and `KProductList` consume `useDataProvider` under the hood when given a provider instance via `:dataProvider="myProvider"`.
 
 ---
 
@@ -1443,6 +1850,38 @@ Resolves which preset component implementation to render for a given component n
 - **Instance Caching**: Caches `defineAsyncComponent` instances in a module-level `Map` to preserve component identity and avoid re-wrapping across re-renders.
 - **Synchronous & Asynchronous Support**: Accepts both pre-bundled Vue component objects (zero async suspense boundary overhead) and dynamic loader functions registered via `registerPresetComponents`.
 
+#### `useKatluxI18n()`
+Resilient, multi-tier internationalization composable providing the `$t` translation function for Katlux components and consumer applications.
+- **Lookup Priority Order**:
+  1. `nuxtApp.$t` or `nuxtApp.$i18n.t` (consumer's `@nuxtjs/i18n` or `vue-i18n` instance)
+  2. Language-specific overrides: `appConfig.katluxToolkit.translations[locale][key]`
+  3. Flat custom overrides: `appConfig.katluxToolkit.translations[key]`
+  4. Built-in localized dictionaries (supports 23+ locales: `en`, `es`, `fr`, `de`, `pt`, `it`, `nl`, `pl`, `ru`, `uk`, `zh`, `ja`, `ko`, `hi`, `bn`, `id`, `vi`, `th`, `sv`, `da`, `fi`, `cs`, `el`, `tr`)
+  5. Built-in English default dictionary fallback
+  6. Raw key fallback
+- **Usage**:
+```typescript
+const { t } = useKatluxI18n()
+const greeting = t('Welcome back, {name}!', { name: 'Alex' })
+```
+
+#### `useRequestQueue()`
+Vue composable interface for the offline mutation queue manager (`RequestQueue`). Enables queuing API mutations while offline and automatically flushing them when connectivity is restored.
+- **Reactive State & Methods**:
+```typescript
+const {
+  queue,           // Ref<IQueuedOperation[]> - Pending queued mutations
+  deadLetterQueue, // Ref<IDeadLetterItem[]> - Permanently failed operations
+  isFlushing,      // Ref<boolean> - True while active flush is in progress
+  enqueue,         // (item: IQueuedOperationInput) => Promise<string>
+  flushAll,        // (options?: { tag?: string }) => Promise<void>
+  flushOne,        // (id: string) => Promise<void>
+  retryOne,        // (id: string) => Promise<void>
+  discard,         // (id: string) => Promise<void>
+  setStorageBackend// (type: EQueueStorage) => void
+} = useRequestQueue()
+```
+
 ---
 
 ### 3.8. API Communication Protocol (Server-Side)
@@ -1709,6 +2148,101 @@ Install preset packages as needed:
 npm install @katlux/preset-modern@alpha
 npm install @katlux/preset-dark@alpha
 ```
+
+#### Custom Layout Presets & Dynamic Slot Forwarding (`KLayout`)
+
+`KLayout` is the universal application shell component in Katlux. It is designed to be fully customizable via presets while providing zero-overhead slot forwarding.
+
+**How Dynamic Slot Forwarding Works**:
+`KLayout.global.vue` dynamically iterates over all slots provided by the consumer:
+```pug
+component(:is="presetComponent" v-bind="$attrs")
+  template(v-for="(_, slot) in $slots" #[slot]="scope")
+    slot(:name="slot" v-bind="scope")
+```
+This means custom presets can introduce any custom slots (e.g., `#toolbar`, `#statusbar`, `#banner`, `#right-drawer`) without modifying `@katlux/toolkit`:
+
+```vue
+<!-- presets/my-brand/components/KLayout/KLayout.vue -->
+<template lang="pug">
+.my-brand-layout
+  .banner(v-if="$slots.banner")
+    slot(name="banner")
+  header.header(v-if="$slots.header")
+    slot(name="header")
+  nav.toolbar(v-if="$slots.toolbar")
+    slot(name="toolbar")
+  .body
+    aside(v-if="$slots.aside")
+      slot(name="aside")
+    main
+      slot(name="main")
+        slot
+    aside.drawer(v-if="$slots['right-drawer']")
+      slot(name="right-drawer")
+  footer(v-if="$slots.footer")
+    slot(name="footer")
+  .statusbar(v-if="$slots.statusbar")
+    slot(name="statusbar")
+</template>
+```
+
+#### Modular Structure & Subcomponent Switching in `KLayout`
+
+When a preset or application requires significantly different layout structures (for example: standard navigation layout, dense multi-panel dashboard, and full-screen distraction-free canvas), developers can create modular subcomponents within their preset and switch between them dynamically inside `KLayout.vue`:
+
+```
+presets/my-brand/components/KLayout/
+├── KLayout.vue               <-- Main preset switcher
+└── structures/
+    ├── LayoutStandard.vue    <-- Header + Sidebar + Main + Footer
+    ├── LayoutDashboard.vue   <-- Grid + Toolbar + Right drawer
+    └── LayoutCanvas.vue      <-- Fullscreen clean canvas
+```
+
+```vue
+<!-- presets/my-brand/components/KLayout/KLayout.vue -->
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from '#app'
+import LayoutStandard from './structures/LayoutStandard.vue'
+import LayoutDashboard from './structures/LayoutDashboard.vue'
+import LayoutCanvas from './structures/LayoutCanvas.vue'
+
+const props = defineProps<{
+  structure?: 'standard' | 'dashboard' | 'canvas'
+}>()
+
+const route = useRoute()
+
+const activeStructure = computed(() => {
+  const mode = props.structure || route.meta.layoutStructure
+  if (mode === 'dashboard') return LayoutDashboard
+  if (mode === 'canvas') return LayoutCanvas
+  return LayoutStandard
+})
+</script>
+
+<template>
+  <component :is="activeStructure">
+    <template v-for="(_, slot) in $slots" #[slot]="scope">
+      <slot :name="slot" v-bind="scope" />
+    </template>
+  </component>
+</template>
+```
+
+#### Architectural Principle: Structural Preset Swapping and Slot State Reset
+
+> [!WARNING]
+> **Container Swapping and Subtree Unmounting in Vue 3**:
+> In Vue 3's virtual DOM reconciliation, when a parent component's root template is swapped via `:is="presetComponent"` (which occurs whenever switching to a preset that overrides a structural container component like `KLayout`, `KPanel`, or `KGrid`), Vue treats the template as a completely new component type.
+> 
+> As a consequence:
+> 1. **Component Lifecycle**: The previous container instance and its entire slotted VNode subtree are completely **unmounted** (`onUnmounted` fires for all slotted children) and new instances are mounted.
+> 2. **Ephemeral State Loss**: Any reactive state held strictly in local component `ref()` or `reactive()` variables inside slotted components (such as an open accordion index, selected tab index in `KTabs`, or selected row IDs in a `KDatatable`) will reset to their default initial state.
+> 3. **Design Contract**: This is an accepted and intended architectural behavior of dynamic preset template swapping in Katlux. Presets favor CSS token customizations for 99% of visual theming (which cause zero DOM unmounting). When a structural Vue template override is applied, template remounting occurs.
+> 4. **State Persistence Best Practice**: If an application requires UI state (e.g., active tabs, table selections, filters) to survive dynamic preset switching, that state **must be held in an external state store** (such as **Pinia** or Nuxt's `useState()`), or synchronized to URL query parameters, rather than kept solely in ephemeral local component refs.
 
 ---
 

@@ -432,4 +432,106 @@ describe('Index Page', () => {
     const datePicker = wrapper.findComponent({ name: 'KDatePicker' })
     expect(datePicker.props('definedDays') || datePicker.props('calendarDefinedDays')).toEqual(wrapper.vm.definedDays)
   })
+
+  it('persists store state across component unmount and remount (preset switch)', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: {
+        template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
+        methods: { openModal() {}, closeModal() {} }
+      },
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true
+    }
+
+    // First mount: user adds a task and changes date
+    const wrapper1 = mount(Index, { global: { stubs } })
+    wrapper1.vm.selectedDay = new Date(2026, 9, 25)
+    wrapper1.vm.newTaskLabel = 'Preset Switch Persisted Task'
+    wrapper1.vm.newTaskDescription = 'This task should survive preset switching'
+    wrapper1.vm.recurrenceType = 'none'
+    wrapper1.vm.saveTask()
+
+    const createdTask = wrapper1.vm.markedDays.find((t: any) => t.label === 'Preset Switch Persisted Task')
+    expect(createdTask).toBeDefined()
+
+    // Simulate component unmount (e.g. preset switch or layout swap)
+    wrapper1.unmount()
+
+    // Second mount (new component instance mounted by Vue 3)
+    const wrapper2 = mount(Index, { global: { stubs } })
+
+    // Verify task, selected date, and store state are completely preserved
+    const persistedTask = wrapper2.vm.markedDays.find((t: any) => t.label === 'Preset Switch Persisted Task')
+    expect(persistedTask).toBeDefined()
+    expect(persistedTask.description).toBe('This task should survive preset switching')
+
+    const tasksForDate = wrapper2.vm.getTasksForDate(new Date(2026, 9, 25))
+    expect(tasksForDate.some((t: any) => t.label === 'Preset Switch Persisted Task')).toBe(true)
+  })
+
+  it('persists activeTab, modal visibility, and table selection states across preset switch', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: { props: ['modelValue'], template: '<div><slot /></div>' },
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: { props: ['modelValue', 'day'], template: '<div><slot /></div>' },
+      KTextbox: true,
+      KDatatable: { props: ['selectedRows', 'selectAll', 'currentPage', 'pageSize'], template: '<div><slot /></div>' },
+      KModal: {
+        props: ['modelValue'],
+        template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
+        methods: { openModal() {}, closeModal() {} }
+      },
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true
+    }
+
+    const wrapper1 = mount(Index, { global: { stubs } })
+
+    // User switches to Events tab
+    wrapper1.vm.activeTab = 'events'
+    expect(wrapper1.vm.activeTab).toBe('events')
+
+    // User opens Add Task modal
+    wrapper1.vm.openAddTaskModal()
+    expect(wrapper1.vm.isAddTaskModalOpen).toBe(true)
+
+    // User selects table rows and page
+    const sampleRows = [{ id: 1, label: 'Task 1' }, { id: 2, label: 'Task 2' }]
+    wrapper1.vm.tableSelectedRows = sampleRows
+    wrapper1.vm.tableSelectAll = true
+    wrapper1.vm.tableCurrentPage = 3
+    wrapper1.vm.tablePageSize = 25
+
+    // Unmount wrapper1 (simulating preset swap)
+    wrapper1.unmount()
+
+    // Mount wrapper2 (simulating new preset component tree mounted)
+    const wrapper2 = mount(Index, { global: { stubs } })
+
+    // Verify all two-way bound component states persisted in memory
+    expect(wrapper2.vm.activeTab).toBe('events')
+    expect(wrapper2.vm.isAddTaskModalOpen).toBe(true)
+    expect(wrapper2.vm.tableSelectedRows).toEqual(sampleRows)
+    expect(wrapper2.vm.tableSelectAll).toBe(true)
+    expect(wrapper2.vm.tableCurrentPage).toBe(3)
+    expect(wrapper2.vm.tablePageSize).toBe(25)
+
+    // Clean up modal
+    wrapper2.vm.closeAddTaskModal()
+    expect(wrapper2.vm.isAddTaskModalOpen).toBe(false)
+  })
 })
+

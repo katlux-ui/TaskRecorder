@@ -1,17 +1,25 @@
 <template lang="pug">
-KGrid.layout(direction="column" align="stretch")
-	KPanel
-		template(#header)
-			KGrid(justify="space-between" align="center")
-				h1 TaskRecorder
-				KCombobox.preset-combobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect)
-		main
+KLayout.layout
+	template(#header)
+		KGrid.layout-header(justify="space-between" align="center")
+			h1 TaskRecorder
+			KCombobox.preset-combobox(
+				v-model="activePreset"
+				v-model:isOptionsOpen="isPresetDropdownOpen"
+				:dataProvider="presetDP"
+				labelField="name"
+				closeOnSelect
+			)
+	template(#main)
+		.layout-content
 			slot
 </template>
 
 <script setup>
+import { ref, watch } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
+const isPresetDropdownOpen = ref(false)
 const appConfig = useAppConfig()
 const presetList = appConfig.katluxToolkit.presetList
 
@@ -52,7 +60,20 @@ watch(activePreset, (newVal) => {
 
 <style lang="scss">
 .layout {
-	margin: var(--grid-gap);
+	min-height: 100vh;
+}
+.layout-header {
+	padding: 0 var(--grid-gap, 1rem);
+	height: var(--layout-header-height, 60px);
+	border-bottom: 1px solid var(--border-color-light, rgba(0, 0, 0, 0.08));
+
+	h1 {
+		margin: 0;
+		font-size: var(--font-size-xl, 1.5rem);
+	}
+}
+.layout-content {
+	padding: var(--grid-gap, 1rem);
 }
 .preset-combobox {
 	width: 200px;
