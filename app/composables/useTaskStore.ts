@@ -30,7 +30,7 @@ export const registerDayTask = (task: any, mapping: Record<string, any[]> = dayT
   }
 }
 
-export const rebuildDayTaskMap = (items: any[] = markedDays.value || []) => {
+export const rebuildDayTaskMap = (items: readonly any[] = markedDays.value || []) => {
   for (const key in dayTaskMapping) {
     delete dayTaskMapping[key]
   }
@@ -77,7 +77,7 @@ export const generateRandomEvents = (count = 1000000, mapping: Record<string, an
 }
 
 // Global persistent state (survives preset switching and component remounts)
-const markedDays = shallowRef<any[]>([])
+const markedDays = shallowRef<readonly any[]>([])
 const selectedDay = ref(new Date(2026, 2, 28)) // March 28, 2026
 selectedDay.value.setHours(0, 0, 0, 0)
 
@@ -162,13 +162,13 @@ export const updateProviderFilter = () => {
 }
 
 export const updateProviderData = () => {
-  taskProvider.setData(markedDays.value || [])
+  taskProvider.setData((markedDays.value || []) as any[])
   updateProviderFilter()
 }
 
 // Watchers for persistent reactive state
 watch(markedDays, (newVal) => {
-  taskProvider.setData(newVal || [])
+  taskProvider.setData((newVal || []) as any[])
   updateProviderFilter()
   if (isInternalUpdate) {
     isInternalUpdate = false
