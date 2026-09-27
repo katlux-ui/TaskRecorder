@@ -15,12 +15,12 @@
 		"test:bdd": "vitest run tests/bdd.test.ts"
 	},
 	"dependencies": {
-		"@katlux/block-charts": "^0.1.1-alpha.95",
-		"@katlux/block-ecommerce": "^0.1.1-alpha.95",
-		"@katlux/preset-dark": "^0.1.1-alpha.26",
-		"@katlux/preset-modern": "^0.1.1-alpha.95",
-		"@katlux/providers": "^0.1.1-alpha.104",
-		"@katlux/toolkit": "^0.1.1-alpha.118",
+		"@katlux/block-charts": "^0.1.1-alpha.97",
+		"@katlux/block-ecommerce": "^0.1.1-alpha.97",
+		"@katlux/preset-dark": "^0.1.1-alpha.28",
+		"@katlux/preset-modern": "^0.1.1-alpha.97",
+		"@katlux/providers": "^0.1.1-alpha.106",
+		"@katlux/toolkit": "^0.1.1-alpha.120",
 		"nuxt": "3.15.0",
 		"sass": "^1.80.0",
 		"vue": "^3.5.0",

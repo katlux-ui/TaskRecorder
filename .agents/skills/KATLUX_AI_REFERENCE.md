@@ -59,12 +59,12 @@ The following table lists all official Katlux packages, their current versions, 
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.118` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.104` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.95` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.26` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.95` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.95` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.120` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.106` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.97` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.28` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.97` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.97` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@alpha` tag on NPM. Always append `@alpha` or the specific version tag when adding dependencies.
@@ -960,11 +960,42 @@ KButton(type="primary" @click="submitForm") Submit
 | --- | --- | --- | --- |
 | `v-model` | `boolean` | `false` | Controls visibility |
 | `text` | `string` | `''` | Message content |
+| `title` | `string` | `''` | Optional header/title |
 | `timeout` | `number` | `3000` | Auto-hide delay (ms). 0 to disable. |
 | `teleport` | `boolean` | `false` | Teleport to body (fixed top-right) |
 | `type` | `string` | `'info'` | `'primary'`, `'success'`, `'warning'`, `'danger'`, `'info'`, `'error'`, `'default'` |
+| `pauseOnHover` | `boolean` | `true` | Pauses the auto-dismiss timer while hovered |
 - **Slots**: `default` (overrides `text` prop).
 - **Events**: `@close`, `@update:modelValue`.
+
+#### Global Notification Queue (`useToast()`)
+Imperative notification composable accessible across any component, store, or composable:
+```ts
+const toast = useToast()
+
+// Variant shortcuts
+toast.success('Record created!')
+toast.error('Failed to update')
+toast.warning('Check connection')
+toast.info('New message received')
+toast.primary('System announcement')
+
+// Custom configuration and positions
+toast.show('Custom Alert', {
+  title: 'Network Sync',
+  position: 'bottom-right', // 'top-right' | 'top-left' | 'top-center' | 'bottom-right' | 'bottom-left' | 'bottom-center'
+  duration: 4000,
+  pauseOnHover: true,
+  onClose: () => console.log('Closed')
+})
+
+// Dismissal
+toast.dismiss(id)
+toast.clear() // Clear all toasts
+toast.clear('top-right') // Clear specific position
+```
+- **Auto-Mounting**: `KToastContainer` is mounted automatically to `document.body` by `@katlux/toolkit`, requiring zero boilerplate in consumer projects.
+
 
 #### `KBulkActions`
 - **Purpose**: Container for performing operations on multiple selected rows.
@@ -1042,6 +1073,14 @@ KDatatable(:dataProvider="myProvider" :visibleFields="['id', 'status']")
 ### 2.8. Chart Block Components (@katlux/block-charts)
 
 Pre-built, responsive SVG charting components supporting animation, zoom, pan, tooltips, legends, and direct data provider integration.
+
+> [!IMPORTANT]
+> **DataProviders with Charts (Single-Page Architecture & Full Data Access)**:
+> Server-side DataProviders (`CFlatServerDataProvider`, `CAPIFlatServerDataProvider`) intentionally draw **one page at a time** (`pageData`). This deliberate architecture supports future developments such as chart-level pagination, deep interactive zooming in/out, and virtual windowing over massive time-series/scatter datasets.
+> - **Full Dataset Plotting**: To render the entire unpaginated dataset in a chart, developers should:
+>   1. Configure `pageSize: -1` on the DataProvider (e.g. `new CAPIFlatClientDataProvider({ pageSize: -1 })`), OR
+>   2. Use client-side DataProviders (`CFlatClientDataProvider`) loaded with complete rows.
+> - **Paginated / Windowed Plotting**: For paginated or segmented charts, adjust `pageSize` to the desired window size (e.g. `pageSize: 50` or `pageSize: 100`).
 
 #### `KLineChart`
 - **Purpose**: Interactive multi-series line chart with optional smooth curves, markers, tooltips, and wheel navigation.
@@ -1302,7 +1341,8 @@ const { currentPage, pageSize, filter, sortList, selectedRows, selectAll } = sto
 
 // Idiomatic Vue 3 refs with automatic scope disposal (no SSR leaks) and recursion-safe two-way syncing:
 const {
-    pageData,        // ShallowRef<T[]>
+    pageData,        // ShallowRef<T[]> (current page data)
+    virtualRows,     // ShallowRef<T[]> (full ordered array of visible rows for virtual scroll)
     rowCount,        // Ref<number>
     loading,         // Ref<boolean>
     error,           // Ref<any>
@@ -1637,6 +1677,119 @@ Centralized IndexedDB singleton (`DB_NAME = 'KatluxDB'`, `DB_VERSION = 3`) that 
 | `getStore(name, mode)`| `'cache'\|'queue'\|'dead_letter', 'readonly'\|'readwrite'` | Returns an IDBObjectStore for reading or writing |
 | `clearStore(name)` | `'cache'\|'queue'\|'dead_letter'` | Clears all records in the specified object store |
 | `close()` | None | Closes the open database connection |
+
+#### `EncryptionProvider` (`CWebCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, `CRSAEncryptionProvider`, `CECDHEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CKeyManager`, `AEncryptionProvider`)
+Zero-dependency, native cryptographic toolkit for end-to-end client-side, in-flight, and server-side encryption/decryption using native Web Crypto API (`crypto.subtle`) and `node:crypto`. Zero WASM, zero npm dependencies.
+
+> [!IMPORTANT]
+> **E2EE Architecture & Threat Model Boundary**:
+> - **Primary Objective**: Provide robust **End-to-End Encryption (E2EE)** to prevent catastrophic server-side data leaks (database dumps, cloud infrastructure compromises, rogue backend admin access). In multi-tenant, multi-user SaaS architectures, all GDPR-protected and sensitive data is stored and relayed exclusively as ciphertext envelopes (`__encrypted: true`).
+> - **Multi-User Role-Based Key Sharing**: Users with appropriate roles (defined in database permissions) can encrypt and decrypt shared tenant data. Roles may contain symmetric keys or wrapped/encrypted keys. Keys may exist in memory or be wrapped for secure transport across the network to client sessions.
+> - **Asymmetric Sender Authenticity Boundary**: Hybrid asymmetric ciphers (`CRSAEncryptionProvider`, `CECDHEncryptionProvider`) provide **recipient confidentiality** (only the holder of the recipient private key can decrypt), but do **not** provide sender authenticity on their own—anyone possessing the recipient public key can encrypt envelopes. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with digital signatures (ECDSA/Ed25519) or symmetric tenant role keys (AES-GCM).
+> - **Explicit Non-Goals (Client Endpoint Security)**: The encryption system does **not** protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, or malicious browser extensions). Once data is legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the user's/device owner's responsibility.
+
+> **Showcase Pages**:
+> - **Overview & SSR**: `/providers/request/encryption`
+> - **Symmetric**: `/providers/classes/CWebCryptoEncryptionProvider` (AES-GCM) · `/providers/classes/CWebCryptoAESCBCProvider` (AES-CBC) · `/providers/classes/CNodeCryptoEncryptionProvider` (Node Sync)
+> - **Asymmetric / Hybrid**: `/providers/classes/CRSAEncryptionProvider` (RSA-OAEP) · `/providers/classes/CECDHEncryptionProvider` (ECDH)
+> - **Key Management**: `/providers/classes/CKeyManager`
+> - **Base & Contracts**: `/providers/classes/AEncryptionProvider` · `/providers/interfaces/IEncryptionProvider` · `/providers/interfaces/IProviderEncryptionOptions` · `/providers/interfaces/IKeyPair` · `/providers/interfaces/IKDFOptions` · `/providers/interfaces/IHKDFFromSecretOptions`
+
+- **Available Providers**:
+  - `CWebCryptoEncryptionProvider`: AES-GCM-256 with optional PBKDF2/HKDF key derivation. Built-in AEAD, 100% backward-compatible.
+  - `CWebCryptoAESCBCProvider`: Authenticated AES-CBC-256 + HMAC-SHA-256 (Encrypt-then-MAC) for legacy system compatibility.
+  - `CRSAEncryptionProvider`: Asymmetric RSA-OAEP-4096 + AES-GCM-256 hybrid cipher for arbitrary-sized single-recipient payloads.
+  - `CECDHEncryptionProvider`: Forward-secure Elliptic Curve Diffie-Hellman (P-256/384/521) + HKDF + AES-GCM. Ephemeral key per encryption. Ideal for multi-user role sharing (e.g. Kazan Ledger Account Symmetric Key wrapping).
+  - `CNodeCryptoEncryptionProvider`: Server-side synchronous AES-GCM via `node:crypto` (`encryptSync`/`decryptSync`). 100% binary-interoperable with `CWebCryptoEncryptionProvider`.
+- **Provider Methods (`IEncryptionProvider` / `AEncryptionProvider`)**:
+  - `encrypt(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload | any>`: Encrypts data into an envelope or field-encrypted record (strictly idempotent; already-encrypted fields/envelopes are never double-encrypted). Attaches `kid` when specified.
+  - `decrypt(payload: any, options?: IEncryptionContext): Promise<any>`: Decrypts envelope back into original data, immediately zeroing plaintext byte buffers in memory. Automatically leverages record-level DEK caching across multi-field records for up to 90% latency reduction.
+  - `warmupKey(options?: IEncryptionContext): Promise<void>`: Pre-derives and caches CryptoKey / Buffer in memory. Supported on `CWebCrypto`, `CWebCryptoAESCBC`, and `CNodeCrypto`.
+  - `isEncrypted(payload: any): boolean`: Polymorphic check if given object is an encrypted envelope. Also available as static `AEncryptionProvider.isEncrypted(payload)`.
+  - `clearKeys() / dispose()`: Wipes in-memory key caches, zeroes mutable Buffer bytes, and clears sensitive asymmetric keys upon logout/session end.
+  - `resolveRawKey(keyProvider?: TKeyProvider)`: (Protected on `AEncryptionProvider`) Resolves key or async keyProvider callback. Supports `string`, `Uint8Array`, `ArrayBuffer`, and `CryptoKey` without byte corruption.
+  - **PEM Import/Export (`CKeyManager` / `CRSA` / `CECDH`)**:
+    - `importPublicKeyFromPEM(pem, ...)`: Imports SPKI PEM string to `CryptoKey`.
+    - `importPrivateKeyFromPEM(pem, ...)`: Imports PKCS#8 PEM string to `CryptoKey`.
+    - `exportPublicKeyToPEM(key)`: Exports `CryptoKey` to standard SPKI PEM string.
+    - `exportPrivateKeyToPEM(key)`: Exports `CryptoKey` to standard PKCS#8 PEM string.
+
+- **Envelope Contract (`IEncryptedPayload`)**:
+```ts
+interface IEncryptedPayload {
+  __encrypted: true
+  ciphertext: string      // Base64 ciphertext (always present)
+  alg: string             // 'AES-GCM' | 'AES-CBC-256+HMAC-SHA-256' | 'RSA-OAEP-4096+AES-GCM-256' | 'ECDH-P-256+AES-GCM-256'
+  kid?: string            // Key identifier / version for key rotation tracking
+  iv?: string             // Base64 IV
+  salt?: string           // Base64 KDF salt
+  kdf?: string            // 'PBKDF2' | 'HKDF'
+  iter?: number           // PBKDF2 iteration count (default: 310,000, clamped [1,000, 600,000])
+  tag?: string            // Explicit HMAC tag (AES-CBC)
+  wrappedKey?: string     // Base64 RSA-wrapped AES key (RSA hybrid)
+  sharedKey?: boolean     // Shared DEK marker for field-level encryption
+  epk?: JsonWebKey        // Ephemeral public key (ECDH)
+}
+```
+
+- **`IProviderEncryptionOptions`** (see `/providers/interfaces/IProviderEncryptionOptions`):
+```ts
+interface IProviderEncryptionOptions {
+  enabled?: boolean           // Master toggle (default: false)
+  key?: TKeyProvider          // string | Uint8Array | ArrayBuffer | CryptoKey | (() => Promise<...>)
+  kid?: string                // Key identifier / version (e.g. 'v1', 'tenant-a-key-2026')
+  decryptOnSSR?: boolean      // default: false. Prevents SSR decryption unless explicitly enabled with server secrets
+  fields?: string[]           // Field-level encryption: only encrypt listed fields
+  algorithm?: 'AES-GCM' | string  // default: 'AES-GCM'
+  customProvider?: IEncryptionProvider  // Custom cipher adapter (e.g. CRSA, CECDH, AES-CBC)
+  kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy:
+                              // - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended rounds)
+                              // - 'hkdf': For high-entropy IKM / subkey derivation (warns if used with string passwords)
+                              // - 'none': When supplying pre-derived 256-bit raw keys, Buffers, or CryptoKeys
+  kdfIterations?: number      // PBKDF2 rounds (default: 310,000 per OWASP, clamped [1,000, 600,000])
+  kdfHash?: 'SHA-256' | 'SHA-512' // KDF hash algorithm
+  kdfSalt?: string | Uint8Array | ArrayBuffer // Optional static salt (random salt in envelope if omitted)
+  publicKey?: CryptoKey       // Optional public key for asymmetric encryption
+  privateKey?: CryptoKey      // Optional private key for asymmetric decryption
+  recipientPublicKey?: CryptoKey // Recipient public key for hybrid encryption
+  recipientPrivateKey?: CryptoKey // Recipient private key for hybrid decryption
+  curve?: 'P-256' | 'P-384' | 'P-521' // Curve for ECDH providers
+  info?: string               // Optional context/info string for HKDF
+}
+```
+
+- **Factory & Provider Creation**:
+  - `createEncryptionProvider(options: IProviderEncryptionOptions): IEncryptionProvider`: Unified factory that instantiates and configures the appropriate cipher provider based on `options.algorithm` (`'AES-GCM'`, `'AES-CBC'`, `'RSA-OAEP'`, `'ECDH'`) or returns `options.customProvider`. Supports `IKeyPair` or individual keys, HKDF info, curve configuration, and KDF options.
+
+- **Usage in DataProvider (Client & Server)**:
+Supported across `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`, `CAPIFlatServerDataProvider`, and `CAPITreeServerDataProvider`:
+```ts
+const customerProvider = new CAPIFlatClientDataProvider({
+  idKey: 'id',
+  encryption: {
+    enabled: true,
+    key: () => fetchUserSessionKey(),
+    kid: 'user-key-v1',
+    decryptOnSSR: false // Prevents plaintext leakage into server memory & SSR HTML
+  }
+})
+
+// Dynamically reconfigure or rotate key:
+customerProvider.setEncryption({ enabled: true, key: newKey, kid: 'user-key-v2' })
+
+// Upon user logout / session termination:
+customerProvider.clearEncryption() // Clears keys, zeroes memory, and disables encryption
+```
+
+- **Usage with RequestProvider**:
+```ts
+const rp = new RequestProvider()
+rp.setEncryption({ enabled: true, key: 'my-secret-32-char-key!!!', kid: 'tenant-key-2026' })
+// Outbound POST/PUT/PATCH bodies encrypted; encrypted responses auto-decrypted
+
+// Upon user logout:
+rp.clearEncryption() // Safely clears cached cipher instance, scoped WeakMap instances, and zeroes keys
+```
 
 #### `CacheProvider` (Interface: `ACacheProvider`)
 Standard interface for persistence strategies. **Note**: `ACacheProvider` is an abstract class and cannot be instantiated with `new`.
@@ -2089,15 +2242,14 @@ When scaffolded via `create-preset`, the preset is created in `presets/<preset-n
 presets/
 └── cyber-brand/
     ├── assets/
-    │   └── css-variables.scss   ← Design tokens & theme variables (under [data-preset~="cyber-brand"])
-    └── components/              ← (Optional) Only add components you specifically need to customize
-        └── KButton/
-            └── KButton.vue
+    │   └── css-variables.scss   ← All 22 Katlux design token categories commented out for instant customization
+    └── components/              ← Empty scaffold folder ready for optional custom component overrides
 ```
 
 > [!NOTE]
 > **Static CSS Variables File (`assets/css-variables.scss` or `.css`)**:
 > Place custom CSS variables or color themes (e.g. `--primary-500`, `--font-color-primary`) in `presets/<preset-name>/assets/css-variables.scss`.
+> Scaffolding populates this file with **all Katlux design tokens in commented-out format** across 22 categories (brand palette, neutral palette, semantic status colors, typography, buttons, inputs, tables, panels, overlays, and layout dimensions) so developers can customize without consulting external documentation.
 > `@katlux/toolkit` **automatically discovers and injects** this stylesheet into the application — no manual `nuxt.config.ts` setup required!
 > Always scope rules under the space-separated attribute selector `[data-preset~="<preset-name>"]`. Avoid `!important` to enable smooth dynamic switching.
 
