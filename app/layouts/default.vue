@@ -3,23 +3,125 @@ KLayout.layout
 	template(#header)
 		KGrid.layout-header(justify="space-between" align="center")
 			h1 TaskRecorder
-			KCombobox.preset-combobox(
-				v-model="activePreset"
-				v-model:isOptionsOpen="isPresetDropdownOpen"
-				:dataProvider="presetDP"
-				labelField="name"
-				closeOnSelect
-			)
+			KGrid(align="center" gap="0.75rem")
+				KButton(type="primary" @click="openGenerateModal") Generate
+				KCombobox.preset-combobox(
+					v-model="activePreset"
+					v-model:isOptionsOpen="isPresetDropdownOpen"
+					:dataProvider="presetDP"
+					labelField="name"
+					closeOnSelect
+				)
 	template(#main)
 		.layout-content
 			slot
+		//- Record Generation Modal
+		KModal(
+			ref="generateModalRef"
+			v-model="isGenerateModalOpen"
+			:opened="isGenerateModalOpen"
+			:closeModal="closeGenerateModal"
+			:closeOnOutsideClick="true"
+			@close="closeGenerateModal"
+		)
+			template(#header)
+				h3 Generate Records
+			template(#content)
+				KGrid(direction="column" align="stretch" gap="1rem")
+					p How many records would you like to generate?
+					KSlider(
+						v-model="recordCount"
+						:min="10000"
+						:max="1000000"
+						:step="10000"
+						:disabled="isGenerating"
+						:label="`Record count: ${recordCount.toLocaleString()}`"
+					)
+					KCheckbox(
+						v-model="dataencrypted"
+						label="Data Encrypted"
+						:disabled="isGenerating"
+					)
+					KGrid.encryption-settings(v-if="dataencrypted" direction="column" gap="0.8rem" align="stretch")
+						label.form-label Encryption Type
+						KCombobox(
+							v-model="selectedEncryptionType"
+							:dataProvider="encryptionTypeDP"
+							labelField="name"
+							closeOnSelect
+							:disabled="isGenerating"
+						)
+						KTextbox(
+							v-model="encryptionKey"
+							label="Encryption Key"
+							placeholder="Enter encryption key..."
+							showClear
+							:disabled="isGenerating"
+						)
+					KGrid(v-if="isGenerating" direction="column" gap="0.4rem" align="stretch" style="margin-top: 0.5rem; padding: 0.8rem; background: var(--color-bg-secondary, rgba(0,0,0,0.05)); border-radius: 8px;")
+						KGrid(justify="space-between")
+							span(style="font-size: 0.85rem; font-weight: 500;") {{ generationStatus || 'Generating in background (Web Worker)...' }}
+							span(style="font-size: 0.85rem; font-weight: 600; color: var(--color-primary, #3b82f6);") {{ generationProgress }}%
+						div(style="width: 100%; height: 6px; background: rgba(128,128,128,0.2); border-radius: 3px; overflow: hidden;")
+							div(:style="{ width: generationProgress + '%', height: '100%', background: 'var(--color-primary, #3b82f6)', transition: 'width 0.15s ease' }")
+			template(#footer)
+				KGrid(justify="end" gap="0.5rem")
+					KButton(:disabled="isGenerating" @click="closeGenerateModal") Cancel
+					KButton(type="primary" :disabled="isGenerating" @click="handleAcceptGenerate") {{ isGenerating ? (generationProgress >= 100 ? (generationStatus || 'Finalizing...') : `Generating (${generationProgress}%)...`) : 'Accept' }}
 </template>
 
 <script setup>
 import { ref, watch } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
+import { generateRecords, isGenerating, generationProgress, generationStatus } from '../composables/useTaskStore'
 
 const isPresetDropdownOpen = ref(false)
+const isGenerateModalOpen = ref(false)
+const generateModalRef = ref(null)
+const recordCount = ref(100000)
+
+const dataencrypted = ref(false)
+const encryptionTypes = [
+	{ name: 'AES-GCM (Web Crypto 256-bit)', value: 'AES-GCM' },
+	{ name: 'AES-CBC (Web Crypto 256-bit + HMAC)', value: 'AES-CBC' },
+	{ name: 'NODE-CRYPTO (Node.js AES-GCM)', value: 'NODE-CRYPTO' }
+]
+const encryptionTypeDP = new CFlatClientDataProvider({ SSR: true })
+encryptionTypeDP.setData(encryptionTypes)
+const selectedEncryptionType = ref(encryptionTypes[0])
+const encryptionKey = ref('katlux-default-test-key-2026')
+
+const openGenerateModal = () => {
+	isGenerateModalOpen.value = true
+	const el = generateModalRef.value?.$el || generateModalRef.value
+	if (el && typeof el.showModal === 'function' && !el.open) {
+		el.showModal()
+	} else if (generateModalRef.value && typeof generateModalRef.value.openModal === 'function') {
+		generateModalRef.value.openModal()
+	}
+}
+
+const closeGenerateModal = () => {
+	if (isGenerating.value) return
+	isGenerateModalOpen.value = false
+	const el = generateModalRef.value?.$el || generateModalRef.value
+	if (el && typeof el.close === 'function' && el.open) {
+		el.close()
+	} else if (generateModalRef.value && typeof generateModalRef.value.closeModal === 'function') {
+		generateModalRef.value.closeModal()
+	}
+}
+
+const handleAcceptGenerate = async () => {
+	const alg = selectedEncryptionType.value?.value || selectedEncryptionType.value?.name || selectedEncryptionType.value || 'AES-GCM'
+	await generateRecords(recordCount.value, {
+		dataencrypted: dataencrypted.value,
+		algorithm: alg,
+		key: encryptionKey.value || 'katlux-default-test-key-2026'
+	})
+	closeGenerateModal()
+}
+
 const appConfig = useAppConfig()
 const presetList = appConfig.katluxToolkit.presetList
 
@@ -79,5 +181,11 @@ watch(activePreset, (newVal) => {
 	width: 200px;
 	min-width: 200px;
 	flex: 0 0 auto !important;
+}
+.encryption-settings {
+	padding: 0.85rem;
+	border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+	border-radius: var(--border-radius-md, 8px);
+	background: var(--surface-secondary, rgba(0, 0, 0, 0.02));
 }
 </style>

@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
 	srcDir: 'app',
@@ -12,5 +14,19 @@ export default defineNuxtConfig({
 	],
 	build: {
 		transpile: ['@katlux/providers']
+	},
+	vite: {
+		define: {
+			global: 'globalThis'
+		},
+		resolve: {
+			alias: {
+				'node:crypto': path.resolve(__dirname, 'app/polyfills/node-crypto.ts'),
+				crypto: path.resolve(__dirname, 'app/polyfills/node-crypto.ts'),
+				'node:buffer': 'buffer',
+				buffer: 'buffer'
+			}
+		}
 	}
 })
+

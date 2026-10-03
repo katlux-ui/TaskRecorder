@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "katlux": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@katlux/mcp"
+      ]
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { ref } from 'vue'
 import Index from '../../app/pages/index.vue'
 
 describe('Index Page', () => {
@@ -250,6 +251,63 @@ describe('Index Page', () => {
     expect(filter).toBeDefined()
     expect(filter.active).toBe(true)
     expect(wrapper.vm.currentDateFilter).toBeNull()
+  })
+
+  it('supports search and virtual scrolling on the calendar modal datatable', async () => {
+    const wrapper = mount(Index, {
+      global: {
+        stubs: {
+          NuxtLayout: { template: '<div><slot /></div>' },
+          KGrid: { template: '<div><slot /></div>' },
+          KTabs: true,
+          KTabItem: true,
+          KPanel: true,
+          KCalendar: true,
+          KTextbox: true,
+          KDatatable: {
+            props: ['virtualScroll', 'itemHeight', 'dataProvider'],
+            template: '<div class="stub-datatable" :data-virtual="virtualScroll" :data-height="itemHeight"></div>'
+          },
+          KModal: {
+            template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
+            methods: { openModal() {}, closeModal() {} }
+          },
+          KDatePicker: true,
+          KTextarea: true,
+          KButton: true
+        }
+      }
+    })
+
+    const targetDate = new Date(2026, 8, 15)
+    wrapper.vm.selectedDay = targetDate
+    wrapper.vm.newTaskLabel = 'Meeting Alpha'
+    wrapper.vm.newTaskDescription = 'Discussion Alpha'
+    wrapper.vm.recurrenceType = 'none'
+    await wrapper.vm.addTask()
+
+    wrapper.vm.newTaskLabel = 'Meeting Beta'
+    wrapper.vm.newTaskDescription = 'Discussion Beta'
+    wrapper.vm.recurrenceType = 'none'
+    await wrapper.vm.addTask()
+
+    wrapper.vm.dayClicked(targetDate)
+    expect(wrapper.vm.isMultipleTasksModalOpen).toBe(true)
+
+    // Verify modal search filters records
+    wrapper.vm.modalSearchQuery = 'Alpha'
+    await wrapper.vm.$nextTick()
+
+    const filter = wrapper.vm.taskProvider.filter
+    expect(filter).toBeDefined()
+    const modalSearchPart = filter.field?.find((f: any) => f.field?.label === 'Alpha' || (Array.isArray(f.field) && f.field.some((sf: any) => sf.field?.label === 'Alpha')))
+    expect(modalSearchPart).toBeDefined()
+    expect(modalSearchPart.active).toBe(true)
+
+    // Closing modal resets modalSearchQuery
+    wrapper.vm.closeMultipleTasksModal()
+    expect(wrapper.vm.modalSearchQuery).toBe('')
+    expect(wrapper.vm.isMultipleTasksModalOpen).toBe(false)
   })
 
   it('has Edit action in rowActions only and preserves View action', () => {
@@ -533,5 +591,277 @@ describe('Index Page', () => {
     wrapper2.vm.closeAddTaskModal()
     expect(wrapper2.vm.isAddTaskModalOpen).toBe(false)
   })
+
+  it('generates encrypted events and decrypts them via Katlux encryption provider', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true
+    }
+
+    const wrapper = mount(Index, { global: { stubs } })
+    await wrapper.vm.generateRecords(20, {
+      dataencrypted: true,
+      algorithm: 'AES-GCM',
+      key: 'test-encryption-key-unit-test-2026'
+    })
+
+    expect(wrapper.vm.isDataEncrypted).toBe(true)
+    expect(wrapper.vm.encryptionConfig.algorithm).toBe('AES-GCM')
+    expect(wrapper.vm.markedDays.length).toBe(21) // 1 birthday + 20 generated
+
+    const encryptedTask = wrapper.vm.markedDays.find((t: any) => t.isEncrypted)
+    expect(encryptedTask).toBeDefined()
+    expect(encryptedTask.encryptedPayload).toBeDefined()
+    expect(encryptedTask.encryptedPayload.__encrypted).toBe(true)
+    expect(encryptedTask.encryptedPayload.alg).toBe('AES-GCM')
+    // Test that the data provider automatically decrypts description
+    expect(encryptedTask.description).toBe(encryptedTask.rawDescription)
+
+    // Test decryptTask helper
+    const decrypted = await wrapper.vm.decryptTask(encryptedTask)
+    expect(decrypted).toBe(encryptedTask.rawDescription)
+
+    // When encryption is cleared, dataprovider exposes raw ciphertext
+    wrapper.vm.taskProvider.clearEncryption()
+    expect(encryptedTask.description).toBe(encryptedTask.encryptedPayload.ciphertext)
+
+    // When encryption is set again, dataprovider exposes decrypted plaintext
+    wrapper.vm.taskProvider.setEncryption({
+      enabled: true,
+      algorithm: 'AES-GCM',
+      key: 'test-encryption-key-unit-test-2026',
+      fields: ['description']
+    })
+    expect(encryptedTask.description).toBe(encryptedTask.rawDescription)
+  })
+
+  it('provides rawEncryptedProvider without decryption parameters to validate raw ciphertext data', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true
+    }
+
+    const wrapper = mount(Index, { global: { stubs } })
+    await wrapper.vm.generateRecords(25, {
+      dataencrypted: true,
+      algorithm: 'AES-GCM',
+      key: 'test-raw-validation-key-2026'
+    })
+
+    expect(wrapper.vm.isDataEncrypted).toBe(true)
+
+    // rawEncryptedProvider should have items without decryption parameters
+    const rawData = wrapper.vm.rawEncryptedProvider.allData
+    expect(rawData).toBeDefined()
+    expect(rawData.length).toBe(26) // 1 birthday + 25 generated
+    expect((wrapper.vm.rawEncryptedProvider as any).encryption).toBeUndefined()
+
+    // Find an encrypted task in rawEncryptedProvider
+    const rawTask = rawData.find((t: any) => t.isEncrypted)
+    expect(rawTask).toBeDefined()
+    expect(rawTask.encryptedPayload).toBeDefined()
+    expect(rawTask.encryptedPayload.ciphertext).toBeDefined()
+
+    // Raw encrypted data provider shows the raw ciphertext as description
+    expect(rawTask.description).toBe(rawTask.encryptedPayload.ciphertext)
+    expect(rawTask.ciphertext).toBe(rawTask.encryptedPayload.ciphertext)
+
+    // Side-by-side verification: taskProvider has encryption enabled and exposes decrypted text
+    expect(wrapper.vm.taskProvider.encryption?.enabled).toBe(true)
+    const decryptedTask = wrapper.vm.markedDays.find((t: any) => t.id === rawTask.id)
+    expect(decryptedTask.description).toBe(decryptedTask.rawDescription)
+
+    // Search query on raw provider
+    wrapper.vm.rawSearchQuery = 'Confidential'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.rawEncryptedProvider.filter).toBeDefined()
+    expect(wrapper.vm.rawEncryptedProvider.filter.active).toBe(true)
+
+    wrapper.vm.rawSearchQuery = ''
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.rawEncryptedProvider.filter).toBeNull()
+
+    // When regenerating unencrypted data, raw provider is cleared and activeTab resets if on encrypted tab
+    wrapper.vm.activeTab = 'encrypted'
+    await wrapper.vm.generateRecords(10, { dataencrypted: false })
+    expect(wrapper.vm.isDataEncrypted).toBe(false)
+    expect(wrapper.vm.rawEncryptedProvider.allData.length).toBe(0)
+    expect(wrapper.vm.activeTab).toBe('events')
+  })
+
+  it('encrypts the birthday task and manually added tasks when encryption is enabled', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true
+    }
+
+    const wrapper = mount(Index, { global: { stubs } })
+    await wrapper.vm.generateRecords(5, {
+      dataencrypted: true,
+      algorithm: 'AES-GCM',
+      key: 'birthday-manual-test-key-2026'
+    })
+
+    expect(wrapper.vm.isDataEncrypted).toBe(true)
+
+    // 1. Verify Birthday task is encrypted
+    const birthdayTask = wrapper.vm.markedDays.find((t: any) => t.id === 0 || t.label === 'My Birthday')
+    expect(birthdayTask).toBeDefined()
+    expect(birthdayTask.isEncrypted).toBe(true)
+    expect(birthdayTask.encryptedPayload).toBeDefined()
+    expect(birthdayTask.encryptedPayload.__encrypted).toBe(true)
+    expect(birthdayTask.rawDescription).toBe('This is my birthday')
+    expect(birthdayTask.description).toBe('This is my birthday')
+
+    // Birthday task in rawEncryptedProvider displays raw ciphertext
+    const rawBirthday = wrapper.vm.rawEncryptedProvider.allData.find((t: any) => t.id === 0 || t.label === 'My Birthday')
+    expect(rawBirthday).toBeDefined()
+    expect(rawBirthday.description).toBe(birthdayTask.encryptedPayload.ciphertext)
+
+    // 2. Verify manually added task is encrypted
+    wrapper.vm.selectedDay = new Date(2026, 9, 15)
+    wrapper.vm.newTaskLabel = 'Top Secret Meeting'
+    wrapper.vm.newTaskDescription = 'Discussion of classified project alpha'
+    wrapper.vm.recurrenceType = 'none'
+    await wrapper.vm.addTask()
+
+    const manualTask = wrapper.vm.markedDays.find((t: any) => t.label === 'Top Secret Meeting')
+    expect(manualTask).toBeDefined()
+    expect(manualTask.isEncrypted).toBe(true)
+    expect(manualTask.encryptedPayload).toBeDefined()
+    expect(manualTask.encryptedPayload.__encrypted).toBe(true)
+    expect(manualTask.rawDescription).toBe('Discussion of classified project alpha')
+    expect(manualTask.description).toBe('Discussion of classified project alpha')
+
+    // Manually added task in rawEncryptedProvider displays raw ciphertext
+    const rawManualTask = wrapper.vm.rawEncryptedProvider.allData.find((t: any) => t.label === 'Top Secret Meeting')
+    expect(rawManualTask).toBeDefined()
+    expect(rawManualTask.description).toBe(manualTask.encryptedPayload.ciphertext)
+
+    // Verify task is retrieved via getTasksForDate
+    const dateTasks = wrapper.vm.getTasksForDate(new Date(2026, 9, 15))
+    expect(dateTasks.some((t: any) => t.label === 'Top Secret Meeting')).toBe(true)
+  })
+
+  it('generates records with NODE-CRYPTO encryption and validates ciphertext and decryption', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true
+    }
+
+    const wrapper = mount(Index, { global: { stubs } })
+    await wrapper.vm.generateRecords(10, {
+      dataencrypted: true,
+      algorithm: 'NODE-CRYPTO',
+      key: 'katlux-default-test-key-2026'
+    })
+
+    expect(wrapper.vm.isDataEncrypted).toBe(true)
+    expect(wrapper.vm.encryptionConfig.algorithm).toBe('NODE-CRYPTO')
+    expect(wrapper.vm.markedDays.length).toBe(11) // 1 birthday + 10 generated
+
+    const encryptedTask = wrapper.vm.markedDays.find((t: any) => t.isEncrypted)
+    expect(encryptedTask).toBeDefined()
+    expect(encryptedTask.encryptedPayload).toBeDefined()
+    expect(encryptedTask.encryptedPayload.__encrypted).toBe(true)
+    expect(encryptedTask.encryptedPayload.alg).toBe('AES-GCM')
+    expect(encryptedTask.description).toBe(encryptedTask.rawDescription)
+
+    const rawTask = wrapper.vm.rawEncryptedProvider.allData.find((t: any) => t.isEncrypted)
+    expect(rawTask).toBeDefined()
+    expect(rawTask.description).toBe(rawTask.encryptedPayload.ciphertext)
+  })
 })
+
+describe('Default Layout & Generate Modal', () => {
+  it('opens and closes generate modal via button and actions', async () => {
+    const { vi } = await import('vitest')
+    vi.stubGlobal('useAppConfig', () => ({
+      katluxToolkit: {
+        presetList: [{ name: 'Default', value: 'default' }],
+        activePreset: 'default'
+      }
+    }))
+    vi.stubGlobal('useNuxtApp', () => ({
+      $presetResolver: { setActivePreset: () => {} }
+    }))
+    vi.stubGlobal('useCookie', () => ref('default'))
+
+    const DefaultLayout = (await import('../../app/layouts/default.vue')).default
+
+    const wrapper = mount(DefaultLayout, {
+      global: {
+        stubs: {
+          KLayout: { template: '<div><slot name="header"/><slot name="main"/></div>' },
+          KGrid: { template: '<div><slot /></div>' },
+          KButton: {
+            props: ['type', 'disabled'],
+            template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>'
+          },
+          KCombobox: true,
+          KSlider: true,
+          KCheckbox: true,
+          KTextbox: true,
+          KModal: {
+            props: ['opened', 'modelValue'],
+            template: '<div class="stub-modal" v-if="opened || modelValue"><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
+            methods: { openModal() {}, closeModal() {} }
+          }
+        }
+      }
+    })
+
+    const vm = wrapper.vm as any
+    expect(vm.isGenerateModalOpen).toBe(false)
+    const generateBtn = wrapper.findAll('button').find(b => b.text().includes('Generate'))
+    expect(generateBtn).toBeDefined()
+    await generateBtn!.trigger('click')
+    expect(vm.isGenerateModalOpen).toBe(true)
+
+    vm.closeGenerateModal()
+    expect(vm.isGenerateModalOpen).toBe(false)
+  })
+})
+
+
 

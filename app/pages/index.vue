@@ -1,10 +1,7 @@
 <template lang="pug">
 NuxtLayout
 	KGrid(direction="column" align="stretch" flexChild=true)
-		KGrid(justify="space-between" align="center")
-			h2 Task Recorder
-			KButton(type="primary" @click="openAddTaskModal") Add Task
-		
+		h1.task-recorder-heading.sr-only Task Recorder
 		KTabs(:key="currentPresetKey" v-model="activeTab")
 			KTabItem(title="Calendar" value="calendar")
 				KGrid(direction="column" )
@@ -16,30 +13,52 @@ NuxtLayout
 							:viewCount="1",
 							:day="selectedDay",
 							:definedDays="definedDays",
-							:markedDays="markedDays",
+							:markedDays="calendarMarkedDays",
 							@dayClicked="dayClicked",
 							:dayClicked="dayClicked"
 						)
 			KTabItem(title="Events" value="events")
-				KPanel(title="All Tasks")
-					KGrid(direction="column" align="stretch")
+				KGrid(direction="column" align="stretch")
+					KGrid
 						KTextbox(v-model="searchQuery" placeholder="Search tasks by name..." showClear)
-						KDatatable(
-							:dataProvider="taskProvider"
-							:visibleFields="['label', 'description', 'startDate']"
-							:columnHeaders="{'label': 'Title', 'description': 'Description', 'startDate': 'Date'}"
-							:rowActions="rowActions"
-							:bulkActions="bulkActions"
-							v-model:selectedRows="tableSelectedRows"
-							v-model:selectAll="tableSelectAll"
-							v-model:currentPage="tableCurrentPage"
-							v-model:pageSize="tablePageSize"
-						)
+						KButton(type="primary" @click="openAddTaskModal") Add Task
+					KDatatable(
+						:dataProvider="taskProvider"
+						:visibleFields="['label', 'description', 'startDate']"
+						:columnHeaders="{'label': 'Title', 'description': 'Description', 'startDate': 'Date'}"
+						:rowActions="rowActions"
+						:bulkActions="bulkActions"
+						v-model:selectedRows="tableSelectedRows"
+						v-model:selectAll="tableSelectAll"
+						v-model:currentPage="tableCurrentPage"
+						v-model:pageSize="tablePageSize"
+						virtualScroll
+						:itemHeight="40"
+					)
+			KTabItem(v-if="isDataEncrypted" title="Raw Encrypted Data" value="encrypted")
+				KGrid(direction="column" align="stretch")
+					KGrid
+						KTextbox(v-model="rawSearchQuery" placeholder="Search raw encrypted tasks..." showClear)
+						KButton(type="primary" @click="openAddTaskModal") Add Task
+					KDatatable(
+						:dataProvider="rawEncryptedProvider"
+						:visibleFields="['label', 'description', 'startDate']"
+						:columnHeaders="{'label': 'Title', 'description': 'Encrypted Ciphertext (Raw)', 'startDate': 'Date'}"
+						:rowActions="rowActions"
+						:bulkActions="bulkActions"
+						v-model:selectedRows="rawTableSelectedRows"
+						v-model:selectAll="rawTableSelectAll"
+						v-model:currentPage="rawTableCurrentPage"
+						v-model:pageSize="rawTablePageSize"
+						virtualScroll
+						:itemHeight="40"
+					)
 
 		//- Modals
-		KModal(ref="addTaskModalRef" v-model="isAddTaskModalOpen" closeOnOutsideClick @close="closeAddTaskModal")
+		KModal(ref="addTaskModalRef" v-model="isAddTaskModalOpen" :opened="isAddTaskModalOpen" :closeModal="closeAddTaskModal" closeOnOutsideClick @close="closeAddTaskModal")
 			template(#header)
 				h3 {{ isEditing ? 'Edit Task' : 'Add New Task' }}
+					span(v-if="isDataEncrypted" style="margin-left: 0.5rem; font-size: 0.85rem; color: var(--color-primary, #3b82f6); font-weight: normal;") 🔒 Encrypted
 			template(#content)
 				KGrid(direction="column" align="stretch" gap="0.8rem")
 					KGrid()
@@ -52,8 +71,8 @@ NuxtLayout
 							:calendarDay="selectedDay",
 							:definedDays="definedDays",
 							:calendarDefinedDays="definedDays",
-							:markedDays="markedDays",
-							:calendarMarkedDays="markedDays",
+							:markedDays="calendarMarkedDays",
+							:calendarMarkedDays="calendarMarkedDays",
 							format="YYYY-MM-DD"
 						)
 						KTextbox(v-model="newTaskLabel", :placeholder="isEditing ? 'Task Title' : 'Task Title (e.g. Finish the project)'")
@@ -82,42 +101,58 @@ NuxtLayout
 					KButton(@click="closeAddTaskModal") Cancel
 					KButton(type="primary" @click="saveTaskAndClose") {{ isEditing ? 'Update Task' : 'Save Task' }}
 
-		KModal(ref="taskDetailsModalRef" v-model="isTaskDetailsModalOpen" closeOnOutsideClick @close="closeTaskDetailsModal")
+		KModal(ref="taskDetailsModalRef" v-model="isTaskDetailsModalOpen" :opened="isTaskDetailsModalOpen" :closeModal="closeTaskDetailsModal" closeOnOutsideClick @close="closeTaskDetailsModal")
 			template(#header)
 				h3 Task Details
 			template(#content)
-				KGrid(v-if="selectedTask" direction="column")
+				KGrid(v-if="selectedTask" direction="column" gap="0.4rem")
 					h4 {{ selectedTask.label }}
 					p(v-if="selectedTask.startDate")
 						strong Date / Repeat: 
 						| {{ selectedTask.startDate }}
+					p(v-if="selectedTask.isEncrypted")
+						strong Encryption: 
+						span 🔒 {{ selectedTask.encryptionAlg }} (Encrypted)
 					p(v-if="selectedTask.description")
 						strong Description: 
 						| {{ selectedTask.description }}
-					p(v-else) No description provided.
+					p(v-if="selectedTask.rawDescription")
+						strong Decrypted Plaintext: 
+						| {{ selectedTask.rawDescription }}
+					p(v-if="selectedTask.ciphertext")
+						strong Raw Ciphertext: 
+						span(style="word-break: break-all; font-family: monospace; font-size: 0.85rem;") {{ selectedTask.ciphertext }}
+					p(v-else-if="!selectedTask.description") No description provided.
 			template(#footer)
 				KGrid(justify="space-between" align="center")
 					KButton(type="danger" @click="confirmRemoveFromDetails") Remove Task
 					KButton(@click="closeTaskDetailsModal") Close
 
-		KModal(ref="multipleTasksModalRef" v-model="isMultipleTasksModalOpen" closeOnOutsideClick @close="closeMultipleTasksModal")
+		KModal(ref="multipleTasksModalRef" v-model="isMultipleTasksModalOpen" :opened="isMultipleTasksModalOpen" :closeModal="closeMultipleTasksModal" closeOnOutsideClick @close="closeMultipleTasksModal")
 			template(#header)
 				h3 Select an Event for {{ formatDate(selectedDay) }}
 			template(#content)
-				KDatatable(
-					:dataProvider="taskProvider"
-					:visibleFields="['label', 'description']"
-					:columnHeaders="{'label': 'Title', 'description': 'Description'}"
-					:rowActions="rowActions"
-					:bulkActions="bulkActions"
-					v-model:selectedRows="tableSelectedRows"
-					v-model:selectAll="tableSelectAll"
-				)
+				KGrid(direction="column" align="stretch" gap="0.8rem")
+					KGrid
+						KTextbox(v-model="modalSearchQuery" placeholder="Search events for this date..." showClear)
+					KDatatable(
+						:dataProvider="taskProvider"
+						:visibleFields="['label', 'description']"
+						:columnHeaders="{'label': 'Title', 'description': 'Description'}"
+						:rowActions="rowActions"
+						:bulkActions="bulkActions"
+						v-model:selectedRows="tableSelectedRows"
+						v-model:selectAll="tableSelectAll"
+						v-model:currentPage="tableCurrentPage"
+						v-model:pageSize="tablePageSize"
+						virtualScroll
+						:itemHeight="40"
+					)
 			template(#footer)
 				KGrid(justify="end")
 					KButton(@click="closeMultipleTasksModal") Close
 
-		KModal(ref="confirmDeleteModalRef" v-model="isConfirmDeleteModalOpen" closeOnOutsideClick @close="closeConfirmDeleteModal")
+		KModal(ref="confirmDeleteModalRef" v-model="isConfirmDeleteModalOpen" :opened="isConfirmDeleteModalOpen" :closeModal="closeConfirmDeleteModal" closeOnOutsideClick @close="closeConfirmDeleteModal")
 			template(#header)
 				h3 Confirm Removal
 			template(#content)
@@ -164,6 +199,7 @@ const {
   dayTaskMap,
   recurringTasks,
   markedDays,
+  calendarMarkedDays,
   selectedDay,
   newTaskLabel,
   newTaskDescription,
@@ -216,7 +252,20 @@ const {
   addTaskAndClose,
   closeMultipleTasksModal,
   dayClicked,
-  selectTaskFromMultiple
+  selectTaskFromMultiple,
+  isDataEncrypted,
+  encryptionConfig,
+  activeEncryptionProvider,
+  decryptTask,
+  generateRecords,
+  rawEncryptedProvider,
+  rawSearchQuery,
+  rawTableSelectedRows,
+  rawTableSelectAll,
+  rawTableCurrentPage,
+  rawTablePageSize,
+  modalSearchQuery,
+  updateRawEncryptedFilter
 } = store
 
 watch([isMultipleTasksModalOpen, () => multipleTasksModalRef.value?.isOpen], ([isOpenStore, isOpenRef]) => {
@@ -245,5 +294,16 @@ onMounted(() => {
 }
 .monthly-view{
 	width: auto;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
 }
 </style>
