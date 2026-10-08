@@ -18,8 +18,11 @@ Katlux uses a unified **preset** system to allow full visual customization witho
 
 ---
 
-## Scaffolding a Custom Preset (`create-preset` CLI)
+## Scaffolding a Custom Preset (CLI & MCP Tool)
 
+Katlux preset scaffolding uses a single source of truth (`createPreset` engine). Custom presets can be generated via CLI command or programmatically via Katlux MCP server tool:
+
+### Option A: CLI Tool (`create-preset`)
 ```bash
 # Scaffolding based on another preset (e.g., 'modern'):
 npx @katlux/toolkit create-preset cyber-brand --base=modern
@@ -27,6 +30,16 @@ npx @katlux/toolkit create-preset cyber-brand --base=modern
 # Scaffolding without a base preset (falls back directly to 'default'):
 npx @katlux/toolkit create-preset cyber-brand
 ```
+
+### Option B: Model Context Protocol (MCP) Tool (`katlux_create_preset`)
+```json
+// Call katlux_create_preset tool on @katlux/mcp server:
+{
+  "name": "cyber-brand",
+  "base": "modern"
+}
+```
+*The MCP tool calls the core `createPreset` engine directly, returning created file paths, starter CSS tokens, and ready-to-copy `app.config.ts` configuration.*
 
 > [!WARNING]
 > **Zero-Copy Fallback Architecture**:

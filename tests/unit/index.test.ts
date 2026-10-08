@@ -161,6 +161,74 @@ describe('Index Page', () => {
     expect((wrapper.vm.markedDays || []).find((t: any) => t.label === 'Bulk 2')).toBeUndefined()
   })
 
+  it('confirms and removes records efficiently using selectAll flag and unselected rows', async () => {
+    const wrapper = mount(Index, {
+      global: {
+        stubs: {
+          NuxtLayout: { template: '<div><slot /></div>' },
+          KGrid: { template: '<div><slot /></div>' },
+          KTabs: true,
+          KTabItem: true,
+          KPanel: true,
+          KCalendar: true,
+          KTextbox: true,
+          KDatatable: true,
+          KModal: {
+            template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
+            methods: { openModal() {}, closeModal() {} }
+          },
+          KDatePicker: true,
+          KTextarea: true,
+          KButton: true
+        }
+      }
+    })
+
+    const targetDate = new Date(2026, 4, 20)
+    wrapper.vm.selectedDay = targetDate
+    wrapper.vm.newTaskLabel = 'Keep Me Excluded'
+    await wrapper.vm.addTask()
+    wrapper.vm.newTaskLabel = 'Delete Me 1'
+    await wrapper.vm.addTask()
+    wrapper.vm.newTaskLabel = 'Delete Me 2'
+    await wrapper.vm.addTask()
+
+    const keepTask = (wrapper.vm.markedDays || []).find((t: any) => t.label === 'Keep Me Excluded')
+    const delete1 = (wrapper.vm.markedDays || []).find((t: any) => t.label === 'Delete Me 1')
+    const delete2 = (wrapper.vm.markedDays || []).find((t: any) => t.label === 'Delete Me 2')
+    expect(keepTask).toBeDefined()
+    expect(delete1).toBeDefined()
+    expect(delete2).toBeDefined()
+
+    // Simulate opening the modal for targetDate
+    wrapper.vm.dayClicked(targetDate)
+    expect(wrapper.vm.currentDateFilter).toBe(wrapper.vm.formatDate(targetDate))
+
+    const bulkDeleteAction = wrapper.vm.bulkActions.find((a: any) => a.label === 'Delete Selected')
+    expect(bulkDeleteAction).toBeDefined()
+
+    // Trigger bulk action with selectAll = true and keepTask in unselectedRows
+    bulkDeleteAction.action({ unselectedRows: [keepTask] }, true)
+
+    // Should indicate 2 items to delete without populating huge array in tasksPendingDelete
+    expect(wrapper.vm.tasksPendingDelete.length).toBe(0)
+    expect(wrapper.vm.isBulkDeleteSelectAll).toBe(true)
+    expect(wrapper.vm.deleteConfirmationMessage).toContain('2 selected tasks')
+
+    // Execute remove
+    wrapper.vm.executeRemove()
+
+    // Verify delete1 and delete2 were removed, while keepTask remained
+    const remainingLabels = (wrapper.vm.markedDays || []).map((t: any) => t.label)
+    expect(remainingLabels).toContain('Keep Me Excluded')
+    expect(remainingLabels).not.toContain('Delete Me 1')
+    expect(remainingLabels).not.toContain('Delete Me 2')
+
+    // Modal state reset
+    expect(wrapper.vm.isBulkDeleteSelectAll).toBe(false)
+    wrapper.vm.closeMultipleTasksModal()
+  })
+
   it('removes a task from task details modal', async () => {
     const wrapper = mount(Index, {
       global: {
@@ -265,8 +333,8 @@ describe('Index Page', () => {
           KCalendar: true,
           KTextbox: true,
           KDatatable: {
-            props: ['virtualScroll', 'itemHeight', 'dataProvider'],
-            template: '<div class="stub-datatable" :data-virtual="virtualScroll" :data-height="itemHeight"></div>'
+            props: ['virtualScroll', 'itemHeight', 'dataProvider', 'selectAllScope'],
+            template: '<div class="stub-datatable" :data-virtual="virtualScroll" :data-height="itemHeight" :data-scope="selectAllScope"></div>'
           },
           KModal: {
             template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
@@ -293,6 +361,13 @@ describe('Index Page', () => {
 
     wrapper.vm.dayClicked(targetDate)
     expect(wrapper.vm.isMultipleTasksModalOpen).toBe(true)
+
+    const datatables = wrapper.findAll('.stub-datatable')
+    expect(datatables.length).toBeGreaterThan(0)
+    for (const dt of datatables) {
+      expect(dt.attributes('data-virtual')).toBeDefined()
+      expect(dt.attributes('data-scope')).toBe('dataset')
+    }
 
     // Verify modal search filters records
     wrapper.vm.modalSearchQuery = 'Alpha'
@@ -545,7 +620,7 @@ describe('Index Page', () => {
       KPanel: true,
       KCalendar: { props: ['modelValue', 'day'], template: '<div><slot /></div>' },
       KTextbox: true,
-      KDatatable: { props: ['selectedRows', 'selectAll', 'currentPage', 'pageSize'], template: '<div><slot /></div>' },
+      KDatatable: { props: ['selectedRows', 'selectAll', 'unselectedRows', 'selectAllScope', 'currentPage', 'pageSize'], template: '<div><slot /></div>' },
       KModal: {
         props: ['modelValue'],
         template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
@@ -568,8 +643,10 @@ describe('Index Page', () => {
 
     // User selects table rows and page
     const sampleRows = [{ id: 1, label: 'Task 1' }, { id: 2, label: 'Task 2' }]
+    const sampleUnselected = [{ id: 3, label: 'Task 3' }]
     wrapper1.vm.tableSelectedRows = sampleRows
     wrapper1.vm.tableSelectAll = true
+    wrapper1.vm.tableUnselectedRows = sampleUnselected
     wrapper1.vm.tableCurrentPage = 3
     wrapper1.vm.tablePageSize = 25
 
@@ -584,6 +661,7 @@ describe('Index Page', () => {
     expect(wrapper2.vm.isAddTaskModalOpen).toBe(true)
     expect(wrapper2.vm.tableSelectedRows).toEqual(sampleRows)
     expect(wrapper2.vm.tableSelectAll).toBe(true)
+    expect(wrapper2.vm.tableUnselectedRows).toEqual(sampleUnselected)
     expect(wrapper2.vm.tableCurrentPage).toBe(3)
     expect(wrapper2.vm.tablePageSize).toBe(25)
 

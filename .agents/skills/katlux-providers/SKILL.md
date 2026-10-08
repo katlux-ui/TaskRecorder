@@ -71,10 +71,10 @@ interface IDataResult<T = any> {
 - **`pageSize`**: `number` - Items per page.
 - **`filter`**: `IDataFilter | null` - Active filter configuration.
 - **`sortList`**: `IDataSort[]` - Active multi-column sort array.
-- **`selectedRows`**: `T[]` - Array of currently selected items.
-- **`selectAll`**: `boolean` - Global selection toggle state.
 - **`urlPageParam`**: `string` - URL query key for pagination (e.g., `'p'`).
 - **`SSR`**: `boolean` - Server-side rendering flag.
+
+> **Architecture Note (Headless Data Layer)**: Selection state (`selectedRows`, `selectAll`, `selectAllScope`, `unselectedRows`) is transient UI state owned exclusively by presentation components like `KDatatable`. DataProviders remain pure headless data engines (fetching, caching, sorting, filtering, pagination) with zero selection state, ensuring multiple components (e.g. Datatable + Combobox) can safely share the same provider without cross-component selection collisions.
 
 ### Methods
 - **`setFilter(filter: IDataFilter | null, immediate: boolean = false)`**: Updates filter and resets to page 1. Set `immediate: true` to bypass the 300ms debounce.
@@ -85,7 +85,7 @@ interface IDataResult<T = any> {
 - **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` is true.
 - **`subscribe(listener: (state) => void): () => void`**: Subscribes a listener to provider state updates. Returns an unsubscribe function.
 - **`notify()`**: Dispatches current state to all active subscribers.
-- **`getState(): IDataProviderState<T>`**: Returns an immutable snapshot object of current state (`currentPage`, `pageSize`, `filter`, `sortList`, `selectedRows`, `selectAll`).
+- **`getState(): IDataProviderState<T>`**: Returns an immutable snapshot object of current state (`currentPage`, `pageSize`, `filter`, `sortList`).
 - **`setState(partial: Partial<IDataProviderState<T>>, options?: IDataProviderSetStateOptions): void`**: Atomically updates provider state. Supports `{ silent: true }` to avoid auto-triggering data loads.
 - **`onStateChange(listener: TDataProviderStateChangeListener<T>): () => void`**: Subscribes specifically to state change events, providing an array of changed keys. Returns unsubscribe function.
 - **`serializeState(): string`**: Serializes active pagination, filters, and sorts to a URL query string (e.g. `page=2&pageSize=25`).
@@ -108,7 +108,7 @@ provider.setData(users)
 
 // Optional: Pass external Pinia store refs for bidirectional synchronization
 const store = useCatalogStore()
-const { currentPage, pageSize, filter, sortList, selectedRows, selectAll } = storeToRefs(store)
+const { currentPage, pageSize, filter, sortList } = storeToRefs(store)
 
 // Idiomatic Vue 3 refs with automatic scope disposal (no SSR leaks) and recursion-safe two-way syncing:
 const {
@@ -121,8 +121,6 @@ const {
     pageSize,        // Ref<number> (synced with Pinia)
     filter,          // Ref<IDataFilter | null> (synced with Pinia)
     sortList,        // Ref<IDataSort[]> (synced with Pinia)
-    selectedRows,    // Ref<any[]> (synced with Pinia)
-    selectAll,       // Ref<boolean> (synced with Pinia)
     setCurrentPage,  // (page: number) => void
     setPageSize,     // (size: number) => void
     setFilter,       // (filter: IDataFilter | null) => void
@@ -135,9 +133,7 @@ const {
     currentPage,
     pageSize,
     filter,
-    sortList,
-    selectedRows,
-    selectAll
+    sortList
 })
 ```
 
@@ -424,6 +420,7 @@ Static persistent queue manager for queuing mutations offline and flushing them 
   - Processed in **FIFO order** (first in, first out).
   - **Stop-on-first-error**: Execution halts immediately if an item fails to preserve queue dependency integrity.
   - **Dead-letter handling**: Server errors (4xx/5xx) move the failed operation to `deadLetterQueue` with `failedAt`, `lastError`, and `httpStatus`.
+  - **Dead-letter capacity guard**: When `deadLetterQueue` reaches `MAX_DEAD_LETTER_SIZE`, subsequent additions halt to prevent silent data loss, emitting to `onError` without unhandled promise rejections.
   - **Network errors**: If fetch fails due to connectivity (no HTTP response), the item remains in `queue` for subsequent retry.
   - **Partial refresh**: Successfully processed item tags trigger `RequestProviderRegistry.notifyMutation()` immediately.
 - **Static Methods**:
@@ -439,10 +436,12 @@ Static persistent queue manager for queuing mutations offline and flushing them 
 | `reorder(ids)` | `string[]` | Reorders pending operations by ID array |
 | `setMaxPayloadSize(bytes)` | `number` | Sets maximum allowed mutation payload size (default: 5MB) |
 | `setMaxQueueSize(limit)` | `number` | Sets maximum pending queue capacity with FIFO eviction (default: 500) |
-| `setMaxDeadLetterSize(limit)` | `number` | Sets maximum dead letter queue capacity with FIFO eviction (default: 200) |
+| `setMaxDeadLetterSize(limit)` | `number` | Sets maximum dead-letter queue capacity before halting (default: 200) |
 | `onDeadLetter(cb)` | `(item, err) => void` | Event listener fired when an item enters dead-letter |
 | `onFlushComplete(cb)` | `(succeededTags) => void` | Event listener fired when a flush finishes with successes |
 | `onNetworkError(cb)` | `(err) => void` | Event listener fired when a flush halts due to offline network error |
+| `onError(cb)` | `(err) => void` | Event listener fired on fatal queue or capacity errors |
+| `onQueueFatalError(cb)` | `(err) => void` | Alias for `onError` |
 
 ### `KatluxIndexedDB`
 Centralized IndexedDB singleton (`DB_NAME = 'KatluxDB'`, `DB_VERSION = 3`) that manages shared object stores (`cache`, `queue`, `dead_letter`). Prevents IndexedDB database versioning conflicts across Katlux modules.
@@ -594,6 +593,19 @@ rp.setEncryption({ enabled: true, key: 'my-secret-32-char-key!!!', kid: 'tenant-
 rp.clearEncryption() // Safely clears cached cipher instance, scoped WeakMap instances, and zeroes keys
 ```
 
+#### Authenticated Additional Data (AAD) & Security Guarantees
+In multi-tenant, field-encrypted, and SSR scenarios, Katlux cryptographic providers enforce strict, integration-tested security guarantees:
+- **Field & Record Binding**: During value-level and field-level encryption, `AEncryptionProvider` and `CNodeCryptoEncryptionProvider` automatically bind:
+  `aad:${baseAad}|record:${recordId}|field:${fieldName}`
+  Where `recordId` is extracted from `record.id`, `record._id`, or `options.recordId`.
+- **Transposition Tamper Resistance**: Moving or swapping an encrypted envelope from one database row to another, or from one column (`ssn`) to another (`phone`), causes AES-GCM tag verification to immediately fail with an authentication error.
+- **Cache-at-Rest Full Envelope**: When caching responses where field-level encryption is active (`fields: [...]`), `RequestProvider` automatically wraps the entire object in a full envelope at rest. Neither targeted sensitive fields nor unlisted metadata fields appear as plaintext in raw storage across any client or server cache adapter.
+- **Node GCM 16-Byte Tag Enforcement**: `CNodeCryptoEncryptionProvider` strictly validates a 16-byte (128-bit) authentication tag across all synchronous and asynchronous decryption paths (rejecting truncated 12, 8, or 4-byte tags).
+- **Nonce Misuse Resistance**: Initialization Vectors (IVs) are freshly generated via cryptographically secure RNG per operation (12 bytes for GCM, 16 bytes for CBC) with proven uniqueness across sibling fields, batch arrays, and concurrent executions.
+- **Deterministic Search Token Segregation**: `CSearchIndex` HMAC-SHA256 blind index tokens are deterministic for search matching and strictly segregated from non-deterministic ciphertext IVs.
+- **Non-Extractable Tenant Keys**: `CKeyManager.generateAccountDataKey()` and `CKeyManager.unwrapAccountKeyForUser()` produce `CryptoKey` instances with `extractable: false` by default, safeguarding unwrapped symmetric tenant keys against exfiltration via developer tools or malicious extensions.
+- **SSR Confidentiality & Cache Auth Guard**: With `decryptOnSSR: false` (the secure zero-trust default), plaintext is never exposed in server memory or serialized HTML hydration payloads. Requests with `cookie` or `Authorization` headers automatically bypass shared server caches (`CApplicationCache`), preventing cross-user session cache poisoning.
+
 ### `CacheProvider` (Interface: `ACacheProvider`)
 Standard interface for persistence strategies. **Note**: `ACacheProvider` is an abstract class and cannot be instantiated with `new`.
 
@@ -616,7 +628,7 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
     - `Memory`: In-memory storage (`CMemoryCache`). Kept in client memory; cleared on page reload. On the server, strictly scoped to the per-request SSR payload for client hydration.
     - `LocalStorage`: Browser `localStorage` (`CLocalStorageCache`). Persistent across browser restarts and tabs.
     - `IndexedDB`: Large-scale browser storage (`CIndexedDBCache`, managed via `KatluxIndexedDB`).
-    - `Cookie`: Browser cookies with optional server-side read/write via `h3` (`CCookieCache`).
+    - `Cookie`: Browser cookies with optional server-side read/write via `h3` (`CCookieCache`). Configurable `sameSite`, `secure` (auto-detected), `httpOnly`, `path` — see *Cookie Security Options* below.
 - **Methods (All return `Promise`)**:
 | Method | Params | Description |
 | --- | --- | --- |
@@ -627,6 +639,28 @@ Standard interface for persistence strategies. **Note**: `ACacheProvider` is an 
 | `getRemainingTime(key)`| `string` | Returns remaining TTL in ms |
 | `cleanupExpired()` | None | Purges stale entries |
 | `getKeyList()` | None | Returns all active cache keys |
+
+#### Cookie Security Options (`CCookieCache`)
+Cookie flags are plain constructor options on the cache itself; there is no separate session layer:
+
+```typescript
+import { CCookieCache } from '@katlux/providers'
+
+const cache = new CCookieCache({ sameSite: 'strict', path: '/app' })
+```
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| `sameSite` | `'lax'` | `'strict' \| 'lax' \| 'none'`. First line of CSRF defense for cookie-authenticated requests. |
+| `secure` | auto | Follows the request protocol (https => `Secure`). On the server it uses h3 `getRequestProtocol` (honours `x-forwarded-proto`); on the client `location.protocol`. Set `true`/`false` to force. |
+| `httpOnly` | `true` | **Server-written cookies only.** Browsers do not let `document.cookie` set `HttpOnly`, so client writes ignore it. Because of this, a cookie written on the server is not readable by `CCookieCache.get()` in the browser. |
+| `path` | `'/'` | Cookie path scope. |
+
+> [!WARNING]
+> Do not keep auth tokens in `BrowserSession`, `LocalStorage`, `Memory`, or a client-written `Cookie`: any XSS can read them. Keep credentials in a server-set `HttpOnly` cookie. The cache strategies are for **application data** (query results, table pages, chart series), not identity. Cookies are also capped at ~4 KB and are sent on every request, so `CCookieCache` skips oversized writes.
+
+> [!NOTE]
+> CSRF tokens and Content Security Policy headers are application/server concerns and are intentionally not part of `@katlux/providers`. See the *Security* section in the `katlux-config` skill.
 
 #### Registering a Custom Cache Strategy
 

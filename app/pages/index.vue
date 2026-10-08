@@ -30,6 +30,8 @@ NuxtLayout
 						:bulkActions="bulkActions"
 						v-model:selectedRows="tableSelectedRows"
 						v-model:selectAll="tableSelectAll"
+						v-model:unselectedRows="tableUnselectedRows"
+						selectAllScope="dataset"
 						v-model:currentPage="tableCurrentPage"
 						v-model:pageSize="tablePageSize"
 						virtualScroll
@@ -48,6 +50,8 @@ NuxtLayout
 						:bulkActions="bulkActions"
 						v-model:selectedRows="rawTableSelectedRows"
 						v-model:selectAll="rawTableSelectAll"
+						v-model:unselectedRows="rawTableUnselectedRows"
+						selectAllScope="dataset"
 						v-model:currentPage="rawTableCurrentPage"
 						v-model:pageSize="rawTablePageSize"
 						virtualScroll
@@ -143,6 +147,8 @@ NuxtLayout
 						:bulkActions="bulkActions"
 						v-model:selectedRows="tableSelectedRows"
 						v-model:selectAll="tableSelectAll"
+						v-model:unselectedRows="tableUnselectedRows"
+						selectAllScope="dataset"
 						v-model:currentPage="tableCurrentPage"
 						v-model:pageSize="tablePageSize"
 						virtualScroll
@@ -207,6 +213,9 @@ const {
   editingTask,
   isEditing,
   tasksPendingDelete,
+  isBulkDeleteSelectAll,
+  bulkDeleteExcludedRows,
+  bulkDeleteFilter,
   deleteConfirmationMessage,
   selectedTask,
   tasksForClickedDate,
@@ -222,6 +231,7 @@ const {
   isDatePickerOpen,
   tableSelectedRows,
   tableSelectAll,
+  tableUnselectedRows,
   tableCurrentPage,
   tablePageSize,
   initData,
@@ -262,6 +272,7 @@ const {
   rawSearchQuery,
   rawTableSelectedRows,
   rawTableSelectAll,
+  rawTableUnselectedRows,
   rawTableCurrentPage,
   rawTablePageSize,
   modalSearchQuery,
@@ -275,6 +286,7 @@ watch([isMultipleTasksModalOpen, () => multipleTasksModalRef.value?.isOpen], ([i
     taskProvider.selectAll = false
     tableSelectedRows.value = []
     tableSelectAll.value = false
+    tableUnselectedRows.value = []
     if (currentDateFilter.value) {
       currentDateFilter.value = null
       updateProviderFilter()

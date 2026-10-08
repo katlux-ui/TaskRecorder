@@ -599,8 +599,10 @@ KButton(type="primary" @click="submitForm") Submit
 | `v-model:pageSize` / `pageSize` | `number` | `undefined` | Page size number with two-way sync to provider |
 | `v-model:filter` / `filter` | `IDataFilter \| null` | `undefined` | Active filter object with two-way sync |
 | `v-model:sortList` / `sortList` | `IDataSort[]` | `undefined` | Active sort definitions with two-way sync |
-| `v-model:selectedRows` / `selectedRows`| `any[]` | `undefined` | Array of currently selected row objects |
-| `v-model:selectAll` / `selectAll` | `boolean` | `undefined` | Header select-all boolean state |
+| `v-model:selectedRows` / `selectedRows`| `any[]` | `[]` | Array of currently selected row objects (preserved across page changes) |
+| `v-model:selectAll` / `selectAll` | `boolean` | `false` | Header select-all boolean state |
+| `v-model:unselectedRows` / `unselectedRows` | `any[]` | `[]` | Excluded row objects when `selectAll: true` in dataset scope |
+| `selectAllScope` | `'page' \| 'dataset'` | `'page'` | Scope for header select-all toggle. Automatically defaults/overrides to `'dataset'` when `virtualScroll: true` |
 
 - **Events / Emits**:
 | Event | Payload | Description |
@@ -609,10 +611,19 @@ KButton(type="primary" @click="submitForm") Submit
 | `@update:pageSize` | `(size: number)` | Emitted when page size changes |
 | `@update:filter` | `(filter: IDataFilter \| null)` | Emitted when filter changes |
 | `@update:sortList` | `(sortList: IDataSort[])` | Emitted when sorting changes |
+| `@update:selectedRows` | `(rows: any[])` | Emitted when selectedRows changes |
 | `@update:selectAll` | `(all: boolean)` | Emitted when selectAll state changes |
+| `@update:unselectedRows` | `(rows: any[])` | Emitted when unselectedRows changes |
+| `@update:selectAllScope` | `(scope: 'page' \| 'dataset')` | Emitted when selectAllScope changes |
 
 > [!NOTE]
-> **Row Selection & Checkboxes**: Multi-selection checkboxes on rows and the header select-all toggle are automatically activated whenever `:bulkActions` is passed with one or more action items. Selection state is automatically bound and synced to `dataProvider.selectedRows` and `dataProvider.selectAll`.
+> **Component-Level Selection Architecture (Option B)**:
+> - **Pure Headless DataProvider**: DataProviders are strictly headless data services (fetching, sorting, filtering, caching, pagination) and contain **zero selection state**. This ensures multiple components (e.g. Datatable and Combobox, or multiple Datatables) can safely share the same data provider instance without selection crosstalk.
+> - **Multi-Page Selection Retention**: Navigating across pages via pagination does NOT reset `selectedRows`. Selections across multiple pages are retained until explicitly deselected or cleared.
+> - **Select All Scope (`selectAllScope: 'page' | 'dataset'`)**:
+>   - `'page'` (Default): The header checkbox selects only the visible page rows and adds them to `selectedRows`. Navigating to another page keeps previous selections.
+>   - `'dataset'`: The header checkbox sets `selectAll = true` as a fast flag without duplicating thousands/millions of records in memory. Deselected rows are recorded in `unselectedRows`, turning the header checkbox into an indeterminate state (`isIndeterminate: true`). Clicking select-all again clears all selections.
+>   - **Virtual Scrolling Incompatibility & Override**: Virtual scrolling renders a continuous window without discrete pages. Therefore, when `virtualScroll: true`, `selectAllScope` automatically defaults to `'dataset'`. If `selectAllScope="page"` is explicitly set with `virtualScroll: true`, `KDatatable` logs a console warning and automatically overrides the scope to `'dataset'`.
 >
 > **Mobile Responsiveness**: The datatable container provides native horizontal scrolling with touch scrolling support (`-webkit-overflow-scrolling: touch`) and `white-space: nowrap` on cells to prevent columns from collapsing awkwardly on small screens. Below `768px`, the table footer automatically stacks vertically to keep bulk actions and pagination cleanly separated.
 
@@ -760,11 +771,11 @@ KButton(type="primary" @click="submitForm") Submit
 | `#header-[field]` | `{ field: string }` | Custom header renderer for a column |
 
 ### `KTree`
-- **Purpose**: Hierarchical data display with toggle and search support.
+- **Purpose**: Hierarchical data display with toggle, live search, full WAI-ARIA Tree View compliance, and high-performance virtual scrolling.
 - **Props**:
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `dataProvider` | `ADataProvider` | **Required** | Must be a tree-capable provider |
+| `dataProvider` | `ADataProvider` | **Required** | Must be a tree-capable provider (e.g. `CTreeClientDataProvider`) |
 | `labelField` | `string` | `'name'` | Field to display as label |
 | `iconField` | `string` | `'icon'` | Field for node icon name |
 | `disabled` | `boolean` | `false` | Disable interactions |
@@ -772,20 +783,38 @@ KButton(type="primary" @click="submitForm") Submit
 | `isNodeSelected`| `Function` | `() => false` | Custom selection logic handler |
 | `selectable` | `boolean` | `false` | Enable node clicking for selection |
 | `v-model` / `v-model:selectedNode` / `selectedNode` | `any` | `null` | Selected node with two-way binding |
-| `v-model:expandedNodes` / `expandedNodes` | `(string \| number)[]` | `[]` | Array of expanded node IDs with two-way binding |
+| `v-model:expandedNodes` / `expandedNodes` | `Set<string \| number> \| (string \| number)[]` | `undefined` | Expanded node IDs with two-way binding |
 | `v-model:searchtext` / `searchtext` | `string` | `''` | Live filtering search text with two-way binding |
+| `virtualScroll` | `boolean` | `false` | Enable virtual windowing for massive hierarchies (5,000+ nodes) |
+| `itemHeight` | `number` | `32` | Height of each tree node in pixels when virtualized |
+| `viewportHeight` | `number` | `400` | Viewport container height in pixels when virtualized |
+| `buffer` | `number` | `5` | Buffer rows rendered above and below virtual viewport |
 - **Events / Emits**:
 | Event | Payload | Description |
 | --- | --- | --- |
 | `@update:modelValue` | `node: any` | Emitted when selected node changes (`v-model`) |
 | `@update:selectedNode` | `node: any` | Emitted when selected node changes (`v-model:selectedNode`) |
-| `@update:expandedNodes`| `nodes: (string \| number)[]` | Emitted when node expands or collapses (`v-model:expandedNodes`) |
+| `@select` | `node: any` | Emitted when a node is selected / clicked |
+| `@node-click` | `node: any` | Emitted when a node is clicked |
+| `@node-toggle` | `nodeId: string \| number` | Emitted when a node's chevron is toggled |
+| `@update:expandedNodes`| `nodes: Set<string \| number> \| (string \| number)[]` | Emitted when expansion state changes (`v-model:expandedNodes`) |
 | `@update:searchtext` | `text: string` | Emitted when search text changes (`v-model:searchtext`) |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |
-| `#item` | `{ node: ITreeNode, data: any }` | Custom content for EACH node |
+| `#node` | `{ node: ITreeNode, data: any }` | Top-priority slot for custom node content |
+| `#item` | `{ node: ITreeNode, data: any }` | Custom content for node (falls back to `#node`) |
 | `#default` | `{ node: ITreeNode, data: any }` | Fallback for `#item` slot |
+- **WAI-ARIA Tree View Keyboard Accessibility**:
+  - `ArrowRight`: On a closed parent, expands the node without moving focus. On an open parent, moves focus to the first child. On a leaf node, does nothing.
+  - `ArrowLeft`: On an open parent, collapses the node without moving focus. On a child node or closed node, moves focus to its parent node.
+  - `ArrowDown`: Moves focus to the next visible node.
+  - `ArrowUp`: Moves focus to the previous visible node.
+  - `Home`: Moves focus to the first visible node in the tree.
+  - `End`: Moves focus to the last visible node in the tree (automatically scrolls virtual viewport).
+  - `Enter` / `Space`: Selects or toggles the focused node.
+  - **Roving Tabindex**: Exactly one `treeitem` has `tabindex="0"`; all other treeitems have `tabindex="-1"`. Inner virtual scroll container has no double tab stops.
+  - **ARIA Hierarchy**: In standard mode, children are enclosed in `.tree-node-group[role="group"]`. In virtual mode, flat treeitems are decorated with `aria-level`, `aria-setsize`, and `aria-posinset`.
 
 ### `KTreePicker`
 - **Purpose**: Dropdown component containing a searchable `KTree`.
@@ -935,10 +964,13 @@ toast.clear('top-right') // Clear specific position
 | --- | --- | --- | --- |
 | `bulkActions` | `IKDatatableAction[]` | **Required** | Defined actions |
 | `selectedRows` | `any[]` | **Required** | Current selection array |
-| `selectAll` | `boolean` | `false` | Global selection state |
+| `selectAll` | `boolean` | `false` | Global dataset selection flag |
+| `unselectedRows` | `any[]` | `[]` | Excluded rows when selectAll is true in dataset scope |
+| `filter` | `any` | `undefined` | Active data provider filter to pass to bulk action callbacks |
+| `idKey` | `string` | `'id'` | Unique identifier field for row key extraction |
 
-- **Feature — Interchangeable Row & Bulk Actions**:
-  `IKDatatableAction` definitions are interchangeable between row-level actions and bulk actions. If a developer uses the same action definition with a row-level `visible(row)` predicate, `KBulkActions` evaluates the predicate across selected rows. If at least one selected row satisfies the predicate, the bulk action button becomes active; when clicked, the action callback is executed exclusively with the subset of selected rows that are eligible for that action.
+- **Feature — Interchangeable Row & Bulk Actions & Rich Context**:
+  `IKDatatableAction` definitions are interchangeable between row-level actions and bulk actions. When invoked via `KBulkActions`, the callback receives `(payload, selectAll, filter)` where `payload` is the array of applicable rows, augmented with context properties `isAllSelected`, `selectedRows`, `selectedRowKeys`, `unselectedRows`, `unselectedRowKeys`, and `filter`.
 
 ---
 

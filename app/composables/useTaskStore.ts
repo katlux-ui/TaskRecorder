@@ -116,6 +116,9 @@ const editingTask = ref<any>(null)
 const isEditing = computed(() => editingTask.value !== null)
 
 const tasksPendingDelete = ref<any[]>([])
+export const isBulkDeleteSelectAll = ref(false)
+export const bulkDeleteExcludedRows = ref<any[]>([])
+export const bulkDeleteFilter = ref<any>(null)
 const deleteConfirmationMessage = ref('')
 const selectedTask = ref<any>(null)
 const tasksForClickedDate = ref<any[]>([])
@@ -130,6 +133,7 @@ export const rawTableCurrentPage = ref(1)
 export const rawTablePageSize = ref(10)
 export const rawTableSelectedRows = ref<any[]>([])
 export const rawTableSelectAll = ref(false)
+export const rawTableUnselectedRows = ref<any[]>([])
 
 // Two-way bound persistent component states
 export const activeTab = ref<'calendar' | 'events' | 'encrypted'>('calendar')
@@ -140,6 +144,7 @@ export const isConfirmDeleteModalOpen = ref(false)
 export const isDatePickerOpen = ref(false)
 export const tableSelectedRows = ref<any[]>([])
 export const tableSelectAll = ref(false)
+export const tableUnselectedRows = ref<any[]>([])
 export const tableCurrentPage = ref(1)
 export const tablePageSize = ref(10)
 
@@ -466,17 +471,63 @@ export const pickerValue = computed({
 
 export const confirmRemoveTask = (task: any) => {
 	if (!task) return
+	isBulkDeleteSelectAll.value = false
+	bulkDeleteExcludedRows.value = []
+	bulkDeleteFilter.value = null
 	tasksPendingDelete.value = [task]
 	deleteConfirmationMessage.value = `Are you sure you want to remove "${task.label}"?`
 	isConfirmDeleteModalOpen.value = true
 	activeModalRefs.confirmDeleteModalRef?.value?.openModal?.()
 }
 
-export const confirmRemoveBulk = (rows: any) => {
-	const items = Array.isArray(rows) ? rows : []
+export const confirmRemoveBulk = (rows: any, isSelectAll?: boolean, filter?: any, unselected?: any[]) => {
+	const selectAllActive = Boolean(
+		isSelectAll === true ||
+		rows?.isAllSelected === true ||
+		(rows && typeof rows === 'object' && !Array.isArray(rows) && rows.selectAll === true) ||
+		(tableSelectAll.value && Array.isArray(rows) && (rows as any).isAllSelected === true) ||
+		(tableSelectAll.value && (!rows || (Array.isArray(rows) && rows.length === 0)))
+	)
+
+	if (selectAllActive) {
+		isBulkDeleteSelectAll.value = true
+		const excluded = (
+			unselected ??
+			rows?.unselectedRows ??
+			(activeTab.value === 'encrypted' ? rawTableUnselectedRows.value : tableUnselectedRows.value) ??
+			[]
+		) as any[]
+		bulkDeleteExcludedRows.value = excluded
+		bulkDeleteFilter.value = filter ?? (currentDateFilter.value ? { startDate: currentDateFilter.value } : null)
+
+		// Calculate total matching records without duplicating thousands/millions in memory
+		const current = (activeTab.value === 'encrypted' && isDataEncrypted.value ? rawEncryptedItems : (markedDays.value || [])) as any[]
+		const targetDate = currentDateFilter.value || bulkDeleteFilter.value?.startDate
+		let totalMatching = 0
+		if (targetDate) {
+			totalMatching = current.filter(t => (t.startDate || t.date?.startDate) === targetDate).length
+		} else {
+			totalMatching = current.length
+		}
+		const count = Math.max(0, totalMatching - excluded.length)
+		if (count === 0) return
+
+		tasksPendingDelete.value = []
+		deleteConfirmationMessage.value = `Are you sure you want to remove ${count} selected task${count !== 1 ? 's' : ''}?`
+		isConfirmDeleteModalOpen.value = true
+		activeModalRefs.confirmDeleteModalRef?.value?.openModal?.()
+		return
+	}
+
+	// Normal (non-selectAll) selection
+	isBulkDeleteSelectAll.value = false
+	bulkDeleteExcludedRows.value = []
+	bulkDeleteFilter.value = null
+
+	const items = Array.isArray(rows) ? rows : (rows?.selectedRows ? rows.selectedRows : [])
 	if (items.length === 0) return
 	tasksPendingDelete.value = items
-	deleteConfirmationMessage.value = `Are you sure you want to remove ${items.length} selected task${items.length > 1 ? 's' : ''}?`
+	deleteConfirmationMessage.value = `Are you sure you want to remove ${items.length} selected task${items.length !== 1 ? 's' : ''}?`
 	isConfirmDeleteModalOpen.value = true
 	activeModalRefs.confirmDeleteModalRef?.value?.openModal?.()
 }
@@ -493,12 +544,113 @@ export const closeTaskDetailsModal = () => {
 
 export const closeConfirmDeleteModal = () => {
 	tasksPendingDelete.value = []
+	isBulkDeleteSelectAll.value = false
+	bulkDeleteExcludedRows.value = []
+	bulkDeleteFilter.value = null
 	isConfirmDeleteModalOpen.value = false
 	activeModalRefs.confirmDeleteModalRef?.value?.closeModal?.()
 }
 
 export const executeRemove = () => {
-	if (tasksPendingDelete.value.length === 0) return
+	if (!isBulkDeleteSelectAll.value && tasksPendingDelete.value.length === 0) return
+
+	if (isBulkDeleteSelectAll.value) {
+		const excluded = bulkDeleteExcludedRows.value || []
+		const excludedIds = new Set(excluded.map(t => t.id))
+		const targetDate = currentDateFilter.value || bulkDeleteFilter.value?.startDate
+		const current = (markedDays.value || []) as any[]
+
+		let updated: any[]
+		if (targetDate) {
+			// Date-scoped delete: keep other dates, and for targetDate keep only excluded rows
+			updated = current.filter(t => {
+				const itemDate = t.startDate || t.date?.startDate
+				if (itemDate === targetDate) {
+					return excludedIds.has(t.id)
+				}
+				return true
+			})
+
+			// Update dayTaskMapping for targetDate efficiently
+			if (excluded.length > 0) {
+				dayTaskMapping[targetDate] = [...excluded]
+			} else {
+				delete dayTaskMapping[targetDate]
+			}
+
+			// Clean recurringTasks if any were on targetDate and not excluded
+			for (let j = recurringTasks.length - 1; j >= 0; j--) {
+				const rec = recurringTasks[j]
+				const itemDate = rec.startDate || rec.date?.startDate
+				if (itemDate === targetDate && !excludedIds.has(rec.id)) {
+					recurringTasks.splice(j, 1)
+				}
+			}
+		} else {
+			// Global dataset delete: remove all tasks except excluded ones
+			updated = current.filter(t => excludedIds.has(t.id))
+			rebuildDayTaskMap(updated)
+		}
+
+		isInternalUpdate = true
+		markedDays.value = updated
+		taskProvider.setData(updated)
+		calendarMarkedDays.value = Object.freeze(buildCalendarMarkedDays())
+
+		if (isDataEncrypted.value && encryptionConfig.value.enabled) {
+			if (targetDate) {
+				rawEncryptedItems = rawEncryptedItems.filter(t => {
+					const itemDate = t.startDate || t.date?.startDate
+					if (itemDate === targetDate) {
+						return excludedIds.has(t.id)
+					}
+					return true
+				})
+			} else {
+				rawEncryptedItems = rawEncryptedItems.filter(t => excludedIds.has(t.id))
+			}
+			rawEncryptedProvider.setData(rawEncryptedItems)
+		}
+
+		if (tasksForClickedDate.value.length > 0) {
+			tasksForClickedDate.value = tasksForClickedDate.value.filter(t => excludedIds.has(t.id))
+		}
+
+		if (selectedTask.value) {
+			const itemDate = selectedTask.value.startDate || selectedTask.value.date?.startDate
+			if ((!targetDate || itemDate === targetDate) && !excludedIds.has(selectedTask.value.id)) {
+				selectedTask.value = null
+				isTaskDetailsModalOpen.value = false
+				activeModalRefs.taskDetailsModalRef?.value?.closeModal?.()
+			}
+		}
+
+		if (editingTask.value) {
+			const itemDate = editingTask.value.startDate || editingTask.value.date?.startDate
+			if ((!targetDate || itemDate === targetDate) && !excludedIds.has(editingTask.value.id)) {
+				editingTask.value = null
+				isAddTaskModalOpen.value = false
+				activeModalRefs.addTaskModalRef?.value?.closeModal?.()
+			}
+		}
+
+		taskProvider.selectedRows = []
+		taskProvider.selectAll = false
+		tableSelectedRows.value = []
+		tableSelectAll.value = false
+		tableUnselectedRows.value = []
+		rawTableSelectedRows.value = []
+		rawTableSelectAll.value = false
+		rawTableUnselectedRows.value = []
+		tasksPendingDelete.value = []
+		isBulkDeleteSelectAll.value = false
+		bulkDeleteExcludedRows.value = []
+		bulkDeleteFilter.value = null
+
+		isConfirmDeleteModalOpen.value = false
+		activeModalRefs.confirmDeleteModalRef?.value?.closeModal?.()
+		return
+	}
 
 	const idsToRemove = new Set(tasksPendingDelete.value.map(t => t.id))
 
@@ -569,8 +721,10 @@ export const executeRemove = () => {
 	taskProvider.selectAll = false
 	tableSelectedRows.value = []
 	tableSelectAll.value = false
+	tableUnselectedRows.value = []
 	rawTableSelectedRows.value = []
 	rawTableSelectAll.value = false
+	rawTableUnselectedRows.value = []
 	tasksPendingDelete.value = []
 
 	isConfirmDeleteModalOpen.value = false
@@ -586,11 +740,17 @@ export const removeTask = (task: any, skipConfirm = false) => {
 	}
 }
 
-export const removeTasks = (tasks: any[], skipConfirm = false) => {
+export const removeTasks = (tasks: any[], skipConfirm = false, selectAll = false, filter?: any) => {
 	if (!skipConfirm) {
-		confirmRemoveBulk(tasks)
+		confirmRemoveBulk(tasks, selectAll, filter)
 	} else {
-		tasksPendingDelete.value = tasks
+		if (selectAll) {
+			isBulkDeleteSelectAll.value = true
+			bulkDeleteExcludedRows.value = Array.isArray(tasks) ? tasks : (tableUnselectedRows.value || [])
+			bulkDeleteFilter.value = filter
+		} else {
+			tasksPendingDelete.value = Array.isArray(tasks) ? tasks : []
+		}
 		executeRemove()
 	}
 }
@@ -627,8 +787,8 @@ export const bulkActions = [
 		label: 'Delete Selected',
 		icon: 'trash',
 		type: 'danger',
-		action: (rows: any) => {
-			confirmRemoveBulk(rows)
+		action: (payload: any, selectAll?: boolean, filter?: any) => {
+			confirmRemoveBulk(payload, selectAll, filter)
 		}
 	}
 ]
@@ -1406,6 +1566,9 @@ export function useTaskStore() {
 		editingTask,
 		isEditing,
 		tasksPendingDelete,
+		isBulkDeleteSelectAll,
+		bulkDeleteExcludedRows,
+		bulkDeleteFilter,
 		deleteConfirmationMessage,
 		selectedTask,
 		tasksForClickedDate,
@@ -1423,10 +1586,12 @@ export function useTaskStore() {
 		isDatePickerOpen,
 		tableSelectedRows,
 		tableSelectAll,
+		tableUnselectedRows,
 		tableCurrentPage,
 		tablePageSize,
 		rawTableSelectedRows,
 		rawTableSelectAll,
+		rawTableUnselectedRows,
 		rawTableCurrentPage,
 		rawTablePageSize,
 		modalSearchQuery,

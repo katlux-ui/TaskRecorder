@@ -63,16 +63,54 @@ export default defineAppConfig({
 
 ---
 
+## Security & Content Security Policy (CSP) Standards
+
+1. **Cookie Security & CSRF**:
+   - Keep authentication credentials in a **server-set `HttpOnly` cookie**, never in `localStorage`/`sessionStorage`/client-written cookies (readable by any XSS).
+   - For cookies written through `CCookieCache`, flags are constructor options: `sameSite` (default `'lax'`), `secure` (auto-detected from the request protocol), `httpOnly` (default `true`, server writes only), `path`. See the `katlux-providers` skill.
+   - `SameSite=Lax`/`Strict` is the baseline CSRF defense. For stricter needs (token-based CSRF), use a Nuxt-level module such as `nuxt-security` rather than rolling your own in the app.
+
+2. **Content Security Policy (CSP)**:
+   - Configure CSP headers in `nuxt.config.ts` (via `routeRules` or server middleware) to prevent XSS and malicious inline scripts:
+   ```typescript
+   export default defineNuxtConfig({
+     routeRules: {
+       '/**': {
+         headers: {
+           'Content-Security-Policy': [
+             "default-src 'self'",
+             "script-src 'self'",
+             "style-src 'self' 'unsafe-inline'",
+             "img-src 'self' data: https:",
+             "font-src 'self' https: data:",
+             "connect-src 'self'",
+             "frame-ancestors 'none'",
+             "base-uri 'self'",
+             "form-action 'self'"
+           ].join('; ')
+         }
+       }
+     }
+   })
+   ```
+
+3. **SVG & Rich Text Sanitization**:
+   - Treat any `v-html` with unverified input as unsafe. `KIcon` passes its SVG string through `sanitizeHtml()` (`@katlux/toolkit`, `runtime/utils/sanitize.ts`), a best-effort **regex** filter that strips `<script>`/`<iframe>`-style tags, `on*=` handlers and plain `javascript:` URIs.
+   - **Limitation:** it is not a full HTML sanitizer — it does not catch every vector (e.g. `<svg/onload=…>` or entity-encoded `javascript:` URIs). Only feed it developer-controlled icon markup; use a real allowlist sanitizer such as DOMPurify for user-generated HTML.
+
+---
+
 ## Installable Katlux Packages
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.120` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.106` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.97` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.28` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.97` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.97` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.124` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.112` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.100` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.31` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.100` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.100` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/mcp` | `0.1.0-alpha.4` | Model Context Protocol server for AI assistant integration | `npm install @katlux/mcp@alpha` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@alpha` tag on NPM. Always append `@alpha` or the specific version tag when adding dependencies.
@@ -102,3 +140,17 @@ cd packages/katlux-providers && npm run build
 # Publish packages to the beta npm tag
 node publish-beta.mjs
 ```
+
+---
+
+## Typecheck Scopes & Verification Commands
+
+The repository enforces three distinct typecheck scopes to guarantee type safety across packages, tests, and the consuming showcase Nuxt application:
+
+| Scope | Script | Command | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Root (Packages & Tests)** | `npm run typecheck` | `vue-tsc --noEmit` | Validates all packages (`packages/**`) and integration tests (`tests/**`), excluding `apps/**`. |
+| **Strict Providers Package** | `npm run typecheck:providers` | `tsc -p packages/katlux-providers/tsconfig.json --noEmit` | Strict mode check on `@katlux/providers` source and unit specs. |
+| **Showcase Application** | `npm run typecheck:showcase` | `npx nuxi prepare apps/showcase && vue-tsc --noEmit -p apps/showcase/tsconfig.json` | Validates the showcase Nuxt app including layouts, pages, and components using generated `.nuxt` types. |
+| **Complete Monorepo Suite** | `npm run typecheck:all` | Runs all three scopes sequentially | Enforced in GitHub Actions CI (`.github/workflows/ci.yml`) on every push and PR. |
+
