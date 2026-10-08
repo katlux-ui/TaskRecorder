@@ -32,7 +32,7 @@ KLayout.layout
 					KSlider(
 						v-model="recordCount"
 						:min="10000"
-						:max="1000000"
+						:max="5000000"
 						:step="10000"
 						:disabled="isGenerating"
 						:label="`Record count: ${recordCount.toLocaleString()}`"

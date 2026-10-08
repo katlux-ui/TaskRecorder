@@ -22,8 +22,9 @@ self.onmessage = async (e: MessageEvent<GenerateWorkerMessage>) => {
   ]
 
   const chunkSize = e.data.chunkSize || 50000
+  const shouldGenerateRaw = Boolean(dataencrypted && count <= 50000)
   let currentChunk: any[] = []
-  let currentRawChunk: any[] | null = dataencrypted ? [] : null
+  let currentRawChunk: any[] | null = shouldGenerateRaw ? [] : null
 
   for (let i = 0; i < count; i++) {
     const month = Math.floor(Math.random() * 12) + 1

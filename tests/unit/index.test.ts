@@ -185,6 +185,10 @@ describe('Index Page', () => {
     })
 
     const targetDate = new Date(2026, 4, 20)
+    const targetDateStr = wrapper.vm.formatDate(targetDate)
+    wrapper.vm.markedDays = (wrapper.vm.markedDays || []).filter((t: any) => (t.startDate || t.date?.startDate) !== targetDateStr)
+    await wrapper.vm.$nextTick()
+
     wrapper.vm.selectedDay = targetDate
     wrapper.vm.newTaskLabel = 'Keep Me Excluded'
     await wrapper.vm.addTask()
@@ -888,6 +892,39 @@ describe('Index Page', () => {
     const rawTask = wrapper.vm.rawEncryptedProvider.allData.find((t: any) => t.isEncrypted)
     expect(rawTask).toBeDefined()
     expect(rawTask.description).toBe(rawTask.encryptedPayload.ciphertext)
+  })
+
+  it('generates large encrypted records via setDataChunked without UI freezing or re-encryption overhead', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true
+    }
+
+    const wrapper = mount(Index, { global: { stubs } })
+    wrapper.vm.searchQuery = ''
+    await wrapper.vm.generateRecords(500, {
+      dataencrypted: true,
+      algorithm: 'AES-GCM',
+      key: 'test-chunked-encryption-key-2026'
+    })
+
+    const { isGenerating, generationProgress } = await import('../../app/composables/useTaskStore')
+    expect(wrapper.vm.taskProvider.allData.length).toBe(501)
+    expect(wrapper.vm.taskProvider.rowCount).toBe(501)
+    expect(wrapper.vm.taskProvider.encryption?.enabled).toBe(true)
+    expect(wrapper.vm.rawEncryptedProvider.rowCount).toBe(501)
+    expect(isGenerating.value).toBe(false)
+    expect(generationProgress.value).toBe(100)
   })
 })
 

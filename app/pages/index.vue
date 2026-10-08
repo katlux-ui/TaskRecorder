@@ -37,6 +37,8 @@ NuxtLayout
 						virtualScroll
 						:itemHeight="40"
 					)
+						template(#cell-description="{ row, value }")
+							span {{ row.rawDescription || row._decryptedText || row.description || value }}
 			KTabItem(v-if="isDataEncrypted" title="Raw Encrypted Data" value="encrypted")
 				KGrid(direction="column" align="stretch")
 					KGrid
@@ -154,6 +156,8 @@ NuxtLayout
 						virtualScroll
 						:itemHeight="40"
 					)
+						template(#cell-description="{ row, value }")
+							span {{ row.rawDescription || row._decryptedText || row.description || value }}
 			template(#footer)
 				KGrid(justify="end")
 					KButton(@click="closeMultipleTasksModal") Close
@@ -278,6 +282,7 @@ const {
   modalSearchQuery,
   updateRawEncryptedFilter
 } = store
+
 
 watch([isMultipleTasksModalOpen, () => multipleTasksModalRef.value?.isOpen], ([isOpenStore, isOpenRef]) => {
   const isOpen = Boolean(isOpenStore || isOpenRef)

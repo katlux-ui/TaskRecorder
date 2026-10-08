@@ -1497,15 +1497,47 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 		markedDays.value = [birthday].concat(generated)
 
 		calendarMarkedDays.value = Object.freeze(buildCalendarMarkedDays())
-		taskProvider.setData(markedDays.value as any[])
+		if (options?.dataencrypted) {
+			taskProvider.setEncryption({
+				enabled: true,
+				algorithm: options.algorithm || 'AES-GCM',
+				key: options.key || 'katlux-default-test-key-2026',
+				fields: ['description']
+			})
+		} else {
+			taskProvider.clearEncryption()
+		}
 
-		if (rawGenerated) {
+		await taskProvider.setDataChunked(markedDays.value as any[], {
+			chunkSize: 50000,
+			onProgress: (p: any) => {
+				const pct = typeof p === 'number' ? Math.round(p * 100) : (p?.percent ?? 100)
+				generationStatus.value = `Updating data providers (${pct}%)...`
+			}
+		})
+
+		if (options?.dataencrypted) {
 			generationStatus.value = 'Updating raw encrypted provider...'
-			rawEncryptedItems = [rawBirthday].concat(rawGenerated)
-			rawEncryptedProvider.setData(rawEncryptedItems)
+			const sampleRaw = (rawGenerated && rawGenerated[0])
+				? rawGenerated
+				: generated.slice(0, 50000).map(ev => {
+					const r: any = Object.create(RawEncryptedTaskPrototype)
+					r.id = ev.id
+					r.date = ev.date
+					r.startDate = ev.startDate
+					r.label = ev.label
+					r.type = ev.type
+					r.ciphertext = ev.ciphertext
+					r.description = ev.ciphertext
+					r.encryptedPayload = ev.encryptedPayload
+					r.isEncrypted = true
+					return r
+				})
+			rawEncryptedItems = [rawBirthday].concat(sampleRaw)
+			await rawEncryptedProvider.setDataChunked(rawEncryptedItems, { chunkSize: 50000 })
 		} else {
 			rawEncryptedItems = []
-			rawEncryptedProvider.setData([])
+			await rawEncryptedProvider.setDataChunked([])
 		}
 
 		updateProviderFilter()
