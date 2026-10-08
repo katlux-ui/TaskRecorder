@@ -3,6 +3,7 @@ import path from 'node:path'
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
 	srcDir: 'app',
+	ssr: false,
 	compatibilityDate: '2025-07-15',
 	devtools: { enabled: true },
 	modules: [
@@ -22,7 +23,6 @@ export default defineNuxtConfig({
 		resolve: {
 			alias: {
 				'node:crypto': path.resolve(__dirname, 'app/polyfills/node-crypto.ts'),
-				crypto: path.resolve(__dirname, 'app/polyfills/node-crypto.ts'),
 				'node:buffer': 'buffer',
 				buffer: 'buffer'
 			}
