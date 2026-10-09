@@ -42,10 +42,9 @@ self.onmessage = async (e: MessageEvent<GenerateWorkerMessage>) => {
         day: dateStr,
         type: types[i % types.length],
         label: `${titles[i % titles.length]} #${i + 1}`,
-        rawDescription: item.rawText,
-        _decryptedText: item.rawText,
-        encryptedPayload: item.envelope,
+        description: item.envelope,
         ciphertext: item.envelope?.ciphertext || item.ciphertext,
+        encryptedPayload: item.envelope,
         isEncrypted: true,
         encryptionAlg: algorithm || 'AES-GCM',
         encryptionKey: key || 'katlux-default-test-key-2026'

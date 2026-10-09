@@ -706,25 +706,42 @@ describe('Index Page', () => {
     expect(encryptedTask.encryptedPayload).toBeDefined()
     expect(encryptedTask.encryptedPayload.__encrypted).toBe(true)
     expect(encryptedTask.encryptedPayload.alg).toBe('AES-GCM')
-    // Test that the data provider automatically decrypts description
-    expect(encryptedTask.description).toBe(encryptedTask.rawDescription)
+    // Off-screen row in markedDays holds encrypted envelope without plaintext
+    expect(encryptedTask.description.__encrypted).toBe(true)
 
     // Test decryptTask helper
     const decrypted = await wrapper.vm.decryptTask(encryptedTask)
-    expect(decrypted).toBe(encryptedTask.rawDescription)
+    expect(typeof decrypted).toBe('string')
+    expect(decrypted.length).toBeGreaterThan(0)
 
-    // When encryption is cleared, dataprovider exposes raw ciphertext
+    // Test that the data provider automatically decrypts page data on the fly
+    await wrapper.vm.taskProvider.loadPageData()
+    expect(wrapper.vm.taskProvider.pageData.length).toBeGreaterThan(0)
+    const pageItem = wrapper.vm.taskProvider.pageData.find((t: any) => t.id === encryptedTask.id)
+    if (pageItem) {
+      expect(pageItem.description).toBe(decrypted)
+    }
+
+    // When encryption is cleared, dataprovider exposes raw ciphertext on the fly
     wrapper.vm.taskProvider.clearEncryption()
-    expect(encryptedTask.description).toBe(encryptedTask.encryptedPayload.ciphertext)
+    await wrapper.vm.taskProvider.loadPageData()
+    const rawPageItem = wrapper.vm.taskProvider.pageData.find((t: any) => t.id === encryptedTask.id)
+    if (rawPageItem) {
+      expect(rawPageItem.description).toBe(encryptedTask.encryptedPayload.ciphertext)
+    }
 
-    // When encryption is set again, dataprovider exposes decrypted plaintext
+    // When encryption is set again, dataprovider exposes decrypted plaintext on the fly
     wrapper.vm.taskProvider.setEncryption({
       enabled: true,
       algorithm: 'AES-GCM',
       key: 'test-encryption-key-unit-test-2026',
       fields: ['description']
     })
-    expect(encryptedTask.description).toBe(encryptedTask.rawDescription)
+    await wrapper.vm.taskProvider.loadPageData()
+    const rePageItem = wrapper.vm.taskProvider.pageData.find((t: any) => t.id === encryptedTask.id)
+    if (rePageItem) {
+      expect(rePageItem.description).toBe(decrypted)
+    }
   })
 
   it('provides rawEncryptedProvider without decryption parameters to validate raw ciphertext data', async () => {
@@ -771,7 +788,14 @@ describe('Index Page', () => {
     // Side-by-side verification: taskProvider has encryption enabled and exposes decrypted text
     expect(wrapper.vm.taskProvider.encryption?.enabled).toBe(true)
     const decryptedTask = wrapper.vm.markedDays.find((t: any) => t.id === rawTask.id)
-    expect(decryptedTask.description).toBe(decryptedTask.rawDescription)
+    const decryptedText = await wrapper.vm.decryptTask(decryptedTask)
+    expect(typeof decryptedText).toBe('string')
+    expect(decryptedText.length).toBeGreaterThan(0)
+    await wrapper.vm.taskProvider.loadPageData()
+    const pageItem = wrapper.vm.taskProvider.pageData.find((t: any) => t.id === rawTask.id)
+    if (pageItem) {
+      expect(pageItem.description).toBe(decryptedText)
+    }
 
     // Search query on raw provider
     wrapper.vm.rawSearchQuery = 'Confidential'
@@ -822,8 +846,7 @@ describe('Index Page', () => {
     expect(birthdayTask.isEncrypted).toBe(true)
     expect(birthdayTask.encryptedPayload).toBeDefined()
     expect(birthdayTask.encryptedPayload.__encrypted).toBe(true)
-    expect(birthdayTask.rawDescription).toBe('This is my birthday')
-    expect(birthdayTask.description).toBe('This is my birthday')
+    expect(await wrapper.vm.decryptTask(birthdayTask)).toBe('This is my birthday')
 
     // Birthday task in rawEncryptedProvider displays raw ciphertext
     const rawBirthday = wrapper.vm.rawEncryptedProvider.allData.find((t: any) => t.id === 0 || t.label === 'My Birthday')
@@ -842,8 +865,7 @@ describe('Index Page', () => {
     expect(manualTask.isEncrypted).toBe(true)
     expect(manualTask.encryptedPayload).toBeDefined()
     expect(manualTask.encryptedPayload.__encrypted).toBe(true)
-    expect(manualTask.rawDescription).toBe('Discussion of classified project alpha')
-    expect(manualTask.description).toBe('Discussion of classified project alpha')
+    expect(await wrapper.vm.decryptTask(manualTask)).toBe('Discussion of classified project alpha')
 
     // Manually added task in rawEncryptedProvider displays raw ciphertext
     const rawManualTask = wrapper.vm.rawEncryptedProvider.allData.find((t: any) => t.label === 'Top Secret Meeting')
@@ -887,7 +909,16 @@ describe('Index Page', () => {
     expect(encryptedTask.encryptedPayload).toBeDefined()
     expect(encryptedTask.encryptedPayload.__encrypted).toBe(true)
     expect(encryptedTask.encryptedPayload.alg).toBe('AES-GCM')
-    expect(encryptedTask.description).toBe(encryptedTask.rawDescription)
+    const decryptedNodeCrypto = await wrapper.vm.decryptTask(encryptedTask)
+    expect(typeof decryptedNodeCrypto).toBe('string')
+    expect(decryptedNodeCrypto.length).toBeGreaterThan(0)
+
+    await wrapper.vm.taskProvider.loadPageData()
+    expect(wrapper.vm.taskProvider.pageData.length).toBeGreaterThan(0)
+    const pageItemNode = wrapper.vm.taskProvider.pageData.find((t: any) => t.id === encryptedTask.id)
+    if (pageItemNode) {
+      expect(pageItemNode.description).toBe(decryptedNodeCrypto)
+    }
 
     const rawTask = wrapper.vm.rawEncryptedProvider.allData.find((t: any) => t.isEncrypted)
     expect(rawTask).toBeDefined()

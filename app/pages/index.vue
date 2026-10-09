@@ -37,8 +37,6 @@ NuxtLayout
 						virtualScroll
 						:itemHeight="40"
 					)
-						template(#cell-description="{ row, value }")
-							span {{ row.rawDescription || row._decryptedText || row.description || value }}
 			KTabItem(v-if="isDataEncrypted" title="Raw Encrypted Data" value="encrypted")
 				KGrid(direction="column" align="stretch")
 					KGrid
@@ -119,12 +117,12 @@ NuxtLayout
 					p(v-if="selectedTask.isEncrypted")
 						strong Encryption: 
 						span 🔒 {{ selectedTask.encryptionAlg }} (Encrypted)
-					p(v-if="selectedTask.description")
-						strong Description: 
-						| {{ selectedTask.description }}
-					p(v-if="selectedTask.rawDescription")
+					p(v-if="selectedTask.isEncrypted")
 						strong Decrypted Plaintext: 
-						| {{ selectedTask.rawDescription }}
+						| {{ selectedTaskDecryptedDescription }}
+					p(v-else-if="selectedTask.description")
+						strong Description: 
+						| {{ typeof selectedTask.description === 'string' ? selectedTask.description : selectedTaskDecryptedDescription }}
 					p(v-if="selectedTask.ciphertext")
 						strong Raw Ciphertext: 
 						span(style="word-break: break-all; font-family: monospace; font-size: 0.85rem;") {{ selectedTask.ciphertext }}
@@ -157,7 +155,7 @@ NuxtLayout
 						:itemHeight="40"
 					)
 						template(#cell-description="{ row, value }")
-							span {{ row.rawDescription || row._decryptedText || row.description || value }}
+							span {{ typeof value === 'string' ? value : (value?.ciphertext || row.ciphertext || value) }}
 			template(#footer)
 				KGrid(justify="end")
 					KButton(@click="closeMultipleTasksModal") Close
@@ -271,6 +269,7 @@ const {
   encryptionConfig,
   activeEncryptionProvider,
   decryptTask,
+  selectedTaskDecryptedDescription,
   generateRecords,
   rawEncryptedProvider,
   rawSearchQuery,

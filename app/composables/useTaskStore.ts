@@ -165,24 +165,23 @@ export const encryptionConfig = ref<IEncryptionConfig>({
 })
 export const activeEncryptionProvider = shallowRef<any>(null)
 
+export const selectedTaskDecryptedDescription = ref('')
+
 export const EncryptedTaskPrototype = {
-	get description() {
-		if (taskProvider.encryption?.enabled) {
-			return (this as any)._decryptedText || (this as any).rawDescription
-		}
-		return (this as any).ciphertext || (this as any).encryptedPayload?.ciphertext
+	get ciphertext() {
+		return (this as any)._ciphertext || (this as any).encryptedPayload?.ciphertext || (this as any).description?.ciphertext || ''
 	},
-	set description(val: any) {
-		(this as any)._decryptedText = typeof val === 'string' ? val : val?.ciphertext || val
+	set ciphertext(val: string) {
+		(this as any)._ciphertext = val
 	}
 }
 
 export const RawEncryptedTaskPrototype = {
-	get description() {
-		return (this as any).ciphertext || (this as any).encryptedPayload?.ciphertext || ''
+	get ciphertext() {
+		return (this as any)._ciphertext || (this as any).description || (this as any).encryptedPayload?.ciphertext || ''
 	},
-	set description(val: any) {
-		(this as any).ciphertext = typeof val === 'string' ? val : val?.ciphertext || val
+	set ciphertext(val: string) {
+		(this as any)._ciphertext = val
 	}
 }
 
@@ -797,7 +796,16 @@ export const openEditTaskModal = (task: any) => {
 	if (!task) return
 	editingTask.value = task
 	newTaskLabel.value = task.label || ''
-	newTaskDescription.value = task.description || ''
+	if (typeof task.description === 'string') {
+		newTaskDescription.value = task.description
+	} else if (task.isEncrypted || task.encryptedPayload || task.description?.__encrypted) {
+		newTaskDescription.value = ''
+		decryptTask(task).then(decrypted => {
+			newTaskDescription.value = decrypted
+		})
+	} else {
+		newTaskDescription.value = task.description || ''
+	}
 
 	if (task.date?.recurringRules && task.date.recurringRules.length > 0) {
 		const rule = task.date.recurringRules[0]
@@ -901,8 +909,7 @@ export const saveTask = async () => {
 				date: dateObj,
 				startDate: startDateVal,
 				label: newTaskLabel.value.trim(),
-				rawDescription: rawText,
-				_decryptedText: rawText,
+				description: envelope,
 				encryptedPayload: envelope,
 				ciphertext: envelope.ciphertext,
 				isEncrypted: true,
@@ -993,8 +1000,7 @@ export const saveTask = async () => {
 				startDate: startDateVal,
 				type: 'success',
 				label: newTaskLabel.value.trim(),
-				rawDescription: rawText,
-				_decryptedText: rawText,
+				description: envelope,
 				encryptedPayload: envelope,
 				ciphertext: envelope.ciphertext,
 				isEncrypted: true,
@@ -1168,36 +1174,20 @@ export const generateEncryptedEvents = async (
 		const dayStr = String(day).padStart(2, '0')
 		const dateStr = `2026-${monthStr}-${dayStr}`
 		const item = pool[i % pool.length]
-		const rawText = item.rawText
-		const envelope = item.envelope
-		let decryptedText: string | null = null
-
-		const event: any = {
+		const event: any = Object.create(EncryptedTaskPrototype)
+		Object.assign(event, {
 			id: i + 1,
 			date: { startDate: dateStr, endDate: dateStr },
 			startDate: dateStr,
 			day: dateStr,
 			type: types[i % types.length],
 			label: `${titles[i % titles.length]} #${i + 1}`,
-			rawDescription: rawText,
+			description: envelope,
+			ciphertext: envelope.ciphertext,
 			encryptedPayload: envelope,
 			isEncrypted: true,
 			encryptionAlg: algorithm,
 			encryptionKey: key
-		}
-
-		Object.defineProperty(event, 'description', {
-			get() {
-				if (taskProvider.encryption?.enabled) {
-					return decryptedText || rawText
-				}
-				return envelope.ciphertext
-			},
-			set(val) {
-				decryptedText = typeof val === 'string' ? val : val?.ciphertext || val
-			},
-			enumerable: true,
-			configurable: true
 		})
 
 		results[i] = Object.freeze(event)
@@ -1325,10 +1315,9 @@ async function runGenerationTimeSliced(
 				event.day = dateStr
 				event.type = types[i % types.length]
 				event.label = `${titles[i % titles.length]} #${i + 1}`
-				event.rawDescription = item.rawText
-				event._decryptedText = item.rawText
-				event.encryptedPayload = item.envelope
+				event.description = item.envelope
 				event.ciphertext = item.envelope?.ciphertext || item.ciphertext
+				event.encryptedPayload = item.envelope
 				event.isEncrypted = true
 				event.encryptionAlg = options?.algorithm || 'AES-GCM'
 				event.encryptionKey = options?.key || 'katlux-default-test-key-2026'
@@ -1453,8 +1442,7 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 			birthdayObj.startDate = 'Recurring (year)'
 			birthdayObj.type = 'error'
 			birthdayObj.label = 'My Birthday'
-			birthdayObj.rawDescription = birthdayRawDesc
-			birthdayObj._decryptedText = birthdayRawDesc
+			birthdayObj.description = birthdayEnvelope
 			birthdayObj.encryptedPayload = birthdayEnvelope
 			birthdayObj.ciphertext = birthdayEnvelope.ciphertext
 			birthdayObj.isEncrypted = true
@@ -1468,10 +1456,9 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 			rawBirthdayObj.startDate = 'Recurring (year)'
 			rawBirthdayObj.type = 'error'
 			rawBirthdayObj.label = 'My Birthday'
-			rawBirthdayObj.rawDescription = birthdayRawDesc
+			rawBirthdayObj.description = birthdayEnvelope.ciphertext
 			rawBirthdayObj.encryptedPayload = birthdayEnvelope
 			rawBirthdayObj.ciphertext = birthdayEnvelope.ciphertext
-			rawBirthdayObj.description = birthdayEnvelope.ciphertext
 			rawBirthdayObj.isEncrypted = true
 			rawBirthdayObj.encryptionAlg = algorithm
 			rawBirthdayObj.encryptionKey = key
@@ -1554,18 +1541,38 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 }
 
 export const decryptTask = async (task: any) => {
-	if (!task || !task.encryptedPayload) return task?.description
+	if (!task) return ''
+	const payload = (task.description && typeof task.description === 'object' && task.description.__encrypted)
+		? task.description
+		: task.encryptedPayload
+	if (!payload || !payload.__encrypted) {
+		return typeof task.description === 'string' ? task.description : (task.ciphertext || '')
+	}
 	try {
 		const cipher = activeEncryptionProvider.value || createEncryptionProvider({
-			algorithm: task.encryptedPayload.alg || encryptionConfig.value.algorithm,
+			algorithm: payload.alg || encryptionConfig.value.algorithm,
 			key: task.encryptionKey || encryptionConfig.value.key
 		})
-		return await cipher.decryptValue(task.encryptedPayload)
+		return await cipher.decryptValue(payload)
 	} catch (err) {
 		console.error('Failed to decrypt task:', err)
-		return task.description
+		return task.ciphertext || ''
 	}
 }
+
+watch(selectedTask, async (newTask) => {
+	if (!newTask) {
+		selectedTaskDecryptedDescription.value = ''
+		return
+	}
+	if (typeof newTask.description === 'string') {
+		selectedTaskDecryptedDescription.value = newTask.description
+	} else if (newTask.isEncrypted || newTask.encryptedPayload || newTask.description?.__encrypted) {
+		selectedTaskDecryptedDescription.value = await decryptTask(newTask)
+	} else {
+		selectedTaskDecryptedDescription.value = newTask.description || ''
+	}
+})
 
 export function useTaskStore() {
 	const bindModalRefs = (refs: ModalRefs) => {
@@ -1582,6 +1589,7 @@ export function useTaskStore() {
 		encryptionConfig,
 		activeEncryptionProvider,
 		decryptTask,
+		selectedTaskDecryptedDescription,
 		generateRecords,
 		generateEncryptedEvents,
 		definedDays,

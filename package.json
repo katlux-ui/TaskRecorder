@@ -12,7 +12,8 @@
 		"test": "vitest run",
 		"test:unit": "vitest run tests/unit",
 		"test:e2e": "vitest run tests/e2e",
-		"test:bdd": "vitest run tests/bdd.test.ts"
+		"test:bdd": "vitest run tests/bdd.test.ts",
+		"update:katlux": "npm update @katlux/toolkit @katlux/providers @katlux/preset-modern @katlux/preset-dark @katlux/block-charts @katlux/block-ecommerce @katlux/mcp"
 	},
 	"dependencies": {
 		"@katlux/block-charts": "alpha",
