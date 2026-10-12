@@ -791,6 +791,8 @@ describe('Index Page', () => {
     // Raw encrypted data provider shows the raw ciphertext as description
     expect(rawTask.description).toBe(rawTask.encryptedPayload.ciphertext)
     expect(rawTask.ciphertext).toBe(rawTask.encryptedPayload.ciphertext)
+    expect(rawTask.resource).toBeDefined()
+    expect(rawTask.personName).toBeDefined()
 
     // Side-by-side verification: taskProvider has encryption enabled and exposes decrypted text
     expect(wrapper.vm.taskProvider.encryption?.enabled).toBe(true)
@@ -859,6 +861,8 @@ describe('Index Page', () => {
     const rawBirthday = wrapper.vm.rawEncryptedProvider.allData.find((t: any) => t.id === 0 || t.label === 'My Birthday')
     expect(rawBirthday).toBeDefined()
     expect(rawBirthday.description).toBe(birthdayTask.encryptedPayload.ciphertext)
+    expect(rawBirthday.resource).toBe('developers')
+    expect(rawBirthday.personName).toBe('Sarah Chen')
 
     // 2. Verify manually added task is encrypted
     wrapper.vm.selectedDay = new Date(2026, 9, 15)

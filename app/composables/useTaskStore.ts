@@ -2373,6 +2373,8 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 			birthdayObj.duration = 6
 			birthdayObj.resource = 'developers'
 			birthdayObj.resourceName = 'Developers'
+			birthdayObj.personId = 'person-dev-1'
+			birthdayObj.personName = 'Sarah Chen'
 			birthdayObj.color = 'var(--color-success, #10b981)'
 			birthdayObj.type = 'error'
 			birthdayObj.label = 'My Birthday'
@@ -2392,6 +2394,8 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 			rawBirthdayObj.duration = 6
 			rawBirthdayObj.resource = 'developers'
 			rawBirthdayObj.resourceName = 'Developers'
+			rawBirthdayObj.personId = 'person-dev-1'
+			rawBirthdayObj.personName = 'Sarah Chen'
 			rawBirthdayObj.color = 'var(--color-success, #10b981)'
 			rawBirthdayObj.type = 'error'
 			rawBirthdayObj.label = 'My Birthday'
@@ -2411,6 +2415,8 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 				duration: 6,
 				resource: 'developers',
 				resourceName: 'Developers',
+				personId: 'person-dev-1',
+				personName: 'Sarah Chen',
 				color: 'var(--color-success, #10b981)',
 				type: 'error',
 				label: 'My Birthday',
@@ -2453,15 +2459,12 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 				? rawGenerated
 				: generated.slice(0, 50000).map(ev => {
 					const r: any = Object.create(RawEncryptedTaskPrototype)
-					r.id = ev.id
-					r.date = ev.date
-					r.startDate = ev.startDate
-					r.label = ev.label
-					r.type = ev.type
-					r.ciphertext = ev.ciphertext
-					r.description = ev.ciphertext
-					r.encryptedPayload = ev.encryptedPayload
-					r.isEncrypted = true
+					Object.assign(r, {
+						...ev,
+						description: ev.ciphertext || ev.encryptedPayload?.ciphertext || '',
+						ciphertext: ev.ciphertext || ev.encryptedPayload?.ciphertext || '',
+						isEncrypted: true
+					})
 					return r
 				})
 			rawEncryptedItems = [rawBirthday].concat(sampleRaw)
