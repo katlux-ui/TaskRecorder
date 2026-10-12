@@ -9,6 +9,7 @@ if (typeof window !== 'undefined' && !(window as any).Buffer) {
 import { ref, shallowRef, computed, watch, type Ref } from 'vue'
 import {
 	CFlatClientDataProvider,
+	CTreeClientDataProvider,
 	EDataFilterOperator,
 	createEncryptionProvider,
 	type IProviderEncryptionOptions
@@ -69,22 +70,202 @@ export const rebuildDayTaskMap = (items: readonly any[] = markedDays.value || []
 	calendarMarkedDays.value = Object.freeze(buildCalendarMarkedDays())
 }
 
+export type TTaskResource = 'devops' | 'developers' | 'qa' | 'db admins'
+
+export interface IResourceInfo {
+	id: TTaskResource
+	name: string
+	color: string
+}
+
+export const TEAMS: IResourceInfo[] = [
+	{ id: 'devops', name: 'DevOps', color: 'var(--color-primary, #3b82f6)' },
+	{ id: 'developers', name: 'Developers', color: 'var(--color-success, #10b981)' },
+	{ id: 'qa', name: 'QA', color: 'var(--color-warning, #f59e0b)' },
+	{ id: 'db admins', name: 'DB Admins', color: 'var(--color-danger, #ef4444)' }
+]
+export const availableTeams = TEAMS
+
+export interface IPerson {
+	id: string
+	name: string
+	parentId: TTaskResource
+	resourceType: TTaskResource
+	role: string
+}
+
+export const FIRST_NAMES = [
+	'Alex', 'Sarah', 'David', 'Elena', 'Lucas', 'Maya', 'Liam', 'Priya',
+	'Carlos', 'Zoe', 'Marcus', 'Emma', 'Oliver', 'Sophia', 'Noah', 'Ava',
+	'Ethan', 'Isabella', 'Mason', 'Mia', 'James', 'Harper', 'Benjamin', 'Evelyn',
+	'Daniel', 'Abigail', 'Logan', 'Emily', 'Alexander', 'Elizabeth', 'Jack', 'Chloe'
+]
+
+export const LAST_NAMES = [
+	'Rivera', 'Chen', 'Kim', 'Rostova', 'Silva', 'Patel', "O'Connor", 'Sharma',
+	'Gomez', 'Miller', 'Vance', 'Watson', 'Bennett', 'Kowalski', 'Tanaka', 'Muller',
+	'Dupont', 'Santos', 'Johansson', 'Nakamura', 'Novak', 'Alvarez', 'Fischer', 'Rossi'
+]
+
+export const BASE_PERSONS: IPerson[] = [
+	{ id: 'person-devops-1', name: 'Alex Rivera', parentId: 'devops', resourceType: 'devops', role: 'DevOps Lead' },
+	{ id: 'person-devops-2', name: 'Marcus Vance', parentId: 'devops', resourceType: 'devops', role: 'SRE Specialist' },
+	{ id: 'person-dev-1', name: 'Sarah Chen', parentId: 'developers', resourceType: 'developers', role: 'Senior Engineer' },
+	{ id: 'person-dev-2', name: 'Lucas Silva', parentId: 'developers', resourceType: 'developers', role: 'Full Stack Dev' },
+	{ id: 'person-dev-3', name: 'Maya Patel', parentId: 'developers', resourceType: 'developers', role: 'Frontend Engineer' },
+	{ id: 'person-qa-1', name: 'David Kim', parentId: 'qa', resourceType: 'qa', role: 'QA Lead' },
+	{ id: 'person-qa-2', name: 'Priya Sharma', parentId: 'qa', resourceType: 'qa', role: 'Test Automation' },
+	{ id: 'person-db-1', name: 'Elena Rostova', parentId: 'db admins', resourceType: 'db admins', role: 'Principal DBA' },
+	{ id: 'person-db-2', name: 'Carlos Gomez', parentId: 'db admins', resourceType: 'db admins', role: 'Database Engineer' }
+]
+
+export const activePersons = ref<IPerson[]>([...BASE_PERSONS])
+
+export const resetPersons = () => {
+	activePersons.value = [...BASE_PERSONS]
+	return activePersons.value
+}
+
+export const getScaledPeopleCount = (taskCount: number): number => {
+	if (taskCount <= 10) return BASE_PERSONS.length
+	if (taskCount <= 50) return 16
+	if (taskCount <= 200) return 28
+	if (taskCount <= 1000) return 40
+	return Math.min(100, Math.max(9, Math.round(Math.sqrt(taskCount) * 1.5)))
+}
+
+export const ensurePersonsForCount = (taskCount: number): IPerson[] => {
+	const targetCount = getScaledPeopleCount(taskCount)
+	if (activePersons.value.length >= targetCount) {
+		return activePersons.value
+	}
+	const teamIds: TTaskResource[] = ['devops', 'developers', 'qa', 'db admins']
+	const roles: Record<TTaskResource, string[]> = {
+		devops: ['Cloud Architect', 'DevOps Specialist', 'Infrastructure Engineer', 'SRE'],
+		developers: ['Backend Dev', 'Frontend Dev', 'Fullstack Engineer', 'Mobile Dev', 'Core Engineer'],
+		qa: ['QA Engineer', 'Automation Lead', 'Performance Tester', 'Security Tester'],
+		'db admins': ['Database Architect', 'DBA Specialist', 'Data Reliability Engineer', 'Performance DBA']
+	}
+
+	const existing = [...activePersons.value]
+	let nextIdx = existing.length + 1
+	while (existing.length < targetCount) {
+		const teamId = teamIds[existing.length % teamIds.length]
+		const fn = FIRST_NAMES[(existing.length * 3 + 7) % FIRST_NAMES.length]
+		const ln = LAST_NAMES[(existing.length * 5 + 11) % LAST_NAMES.length]
+		const roleList = roles[teamId]
+		const role = roleList[existing.length % roleList.length]
+		existing.push({
+			id: `person-${teamId.replace(' ', '-')}-${nextIdx}`,
+			name: `${fn} ${ln}`,
+			parentId: teamId,
+			resourceType: teamId,
+			role
+		})
+		nextIdx++
+	}
+	activePersons.value = existing
+	return existing
+}
+
+export const addCustomPerson = (name: string, team: TTaskResource = 'developers'): IPerson => {
+	const trimmed = name.trim()
+	if (!trimmed) {
+		return activePersons.value[0]
+	}
+	const existing = activePersons.value.find(p => p.name.toLowerCase() === trimmed.toLowerCase())
+	if (existing) {
+		return existing
+	}
+	const newPerson: IPerson = {
+		id: `person-${team.replace(' ', '-')}-${Date.now()}`,
+		name: trimmed,
+		parentId: team,
+		resourceType: team,
+		role: 'Specialist'
+	}
+	activePersons.value.push(newPerson)
+	return newPerson
+}
+
+export const parseDateString = (str: string): Date | null => {
+	if (!str) return null
+	const parts = str.split('-')
+	if (parts.length === 3) {
+		const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+		d.setHours(0, 0, 0, 0)
+		return d
+	}
+	return null
+}
+
+export const addDaysToDate = (startDate: Date | string, days: number): string => {
+	const d = typeof startDate === 'string' ? parseDateString(startDate) : new Date(startDate)
+	if (!d) return ''
+	d.setDate(d.getDate() + days)
+	return formatDate(d)
+}
+
+export const getDurationInDays = (startDate: Date | string, endDate: Date | string): number => {
+	const s = typeof startDate === 'string' ? parseDateString(startDate) : new Date(startDate)
+	const e = typeof endDate === 'string' ? parseDateString(endDate) : new Date(endDate)
+	if (!s || !e) return 1
+	const diffMs = e.getTime() - s.getTime()
+	const days = Math.round(diffMs / (24 * 60 * 60 * 1000))
+	return Math.max(1, Math.min(30, days || 1))
+}
+
 export const generateRandomEvents = (count = 1000000, mapping: Record<string, any[]> = dayTaskMapping) => {
 	const types = ['success', 'warning', 'error', 'info']
 	const titles = ['Review project spec', 'Meeting with team', 'Deploy update', 'System backup', 'Code review', 'Database maintenance', 'Client sync', 'Bug triage']
 	const results = new Array(count)
 
+	const people = ensurePersonsForCount(count)
+
+	// Sequential non-overlapping timeline tracking per person
+	const personNextMs = new Array(people.length)
+	for (let p = 0; p < people.length; p++) {
+		const person = people[p]
+		if (person.id === 'person-dev-1') {
+			// Sarah Chen has the birthday task Jan 30 - Feb 5, 2026
+			personNextMs[p] = new Date(2026, 1, 6).getTime()
+		} else {
+			// Stagger start dates across January 2026
+			const staggerDay = 2 + (p % 25)
+			personNextMs[p] = new Date(2026, 0, staggerDay).getTime()
+		}
+	}
+
 	for (let i = 0; i < count; i++) {
-		const month = Math.floor(Math.random() * 12) + 1
-		const day = Math.floor(Math.random() * 28) + 1
-		const monthStr = String(month).padStart(2, '0')
-		const dayStr = String(day).padStart(2, '0')
-		const dateStr = `2026-${monthStr}-${dayStr}`
+		const pIdx = i % people.length
+		const person = people[pIdx]
+		const resource = person.parentId
+		const resourceObj = TEAMS.find(t => t.id === resource) || TEAMS[1]
+
+		const durationDays = (i % 30) + 1
+		const startMs = personNextMs[pIdx]
+		const endMs = startMs + durationDays * 86400000
+
+		// Advance cursor: 1 day after end date + small gap (0..2 days)
+		const gapDays = (i % 3)
+		personNextMs[pIdx] = endMs + (1 + gapDays) * 86400000
+
+		const startD = new Date(startMs)
+		const endD = new Date(endMs)
+		const dateStr = formatDate(startD)
+		const endDateStr = formatDate(endD)
 
 		const event = Object.freeze({
 			id: i + 1,
-			date: { startDate: dateStr, endDate: dateStr },
+			date: { startDate: dateStr, endDate: endDateStr },
 			startDate: dateStr,
+			endDate: endDateStr,
+			duration: durationDays,
+			resource,
+			resourceName: resourceObj.name,
+			personId: person.id,
+			personName: person.name,
+			color: resourceObj.color,
 			day: dateStr,
 			type: types[i % types.length],
 			label: `${titles[i % titles.length]} #${i + 1}`,
@@ -112,6 +293,20 @@ selectedDay.value.setHours(0, 0, 0, 0)
 const newTaskLabel = ref('')
 const newTaskDescription = ref('')
 const recurrenceType = ref('none')
+export const newTaskDuration = ref(7)
+export const newTaskEndDate = ref('2026-04-04')
+export const newTaskResource = ref<TTaskResource>('developers')
+export const newTaskPersonId = ref('person-dev-1')
+export const newTaskPersonName = ref('Sarah Chen')
+
+export const availablePersonsForSelectedTeam = computed(() => {
+	const team = newTaskResource.value || 'developers'
+	return activePersons.value.filter(p => p.parentId === team)
+})
+
+export const selectedEndDay = ref(new Date(2026, 3, 4))
+export const isEndDatePickerOpen = ref(false)
+
 const editingTask = ref<any>(null)
 const isEditing = computed(() => editingTask.value !== null)
 
@@ -123,8 +318,162 @@ const deleteConfirmationMessage = ref('')
 const selectedTask = ref<any>(null)
 const tasksForClickedDate = ref<any[]>([])
 
+export const hasTaskOverlap = (
+	personId: string,
+	startDateStr: string,
+	endDateStr: string,
+	excludeTaskId?: any
+): boolean => {
+	if (!personId || !startDateStr || !endDateStr) return false
+	const allTasks = (markedDays.value || []) as any[]
+	for (let i = 0; i < allTasks.length; i++) {
+		const t = allTasks[i]
+		if (!t || (excludeTaskId !== undefined && t.id === excludeTaskId)) continue
+		if (t.personId !== personId) continue
+
+		const tStart = t.startDate && !t.startDate.startsWith('Recurring')
+			? t.startDate
+			: (t.date?.startDate || '2026-01-30')
+		const tEnd = t.endDate || (t.date?.endDate) || addDaysToDate(tStart, t.duration || 7)
+
+		if (startDateStr < tEnd && tStart < endDateStr) {
+			return true
+		}
+	}
+	return false
+}
+
+export const getConflictingTask = (
+	personId: string,
+	startDateStr: string,
+	endDateStr: string,
+	excludeTaskId?: any
+): any | null => {
+	if (!personId || !startDateStr || !endDateStr) return null
+	const allTasks = (markedDays.value || []) as any[]
+	for (let i = 0; i < allTasks.length; i++) {
+		const t = allTasks[i]
+		if (!t || (excludeTaskId !== undefined && t.id === excludeTaskId)) continue
+		if (t.personId !== personId) continue
+
+		const tStart = t.startDate && !t.startDate.startsWith('Recurring')
+			? t.startDate
+			: (t.date?.startDate || '2026-01-30')
+		const tEnd = t.endDate || (t.date?.endDate) || addDaysToDate(tStart, t.duration || 7)
+
+		if (startDateStr <= tEnd && tStart <= endDateStr) {
+			return t
+		}
+	}
+	return null
+}
+
+export const findAvailablePersonInTeam = (
+	teamId: TTaskResource,
+	startDateStr: string,
+	endDateStr: string,
+	excludeTaskId?: any
+): IPerson | null => {
+	const teamPersons = activePersons.value.filter(p => p.parentId === teamId)
+	for (let i = 0; i < teamPersons.length; i++) {
+		const person = teamPersons[i]
+		if (!hasTaskOverlap(person.id, startDateStr, endDateStr, excludeTaskId)) {
+			return person
+		}
+	}
+	return null
+}
+
+export const ensureAvailablePersonInTeam = (
+	teamId: TTaskResource,
+	startDateStr: string,
+	endDateStr: string,
+	excludeTaskId?: any
+): IPerson => {
+	const freePerson = findAvailablePersonInTeam(teamId, startDateStr, endDateStr, excludeTaskId)
+	if (freePerson) return freePerson
+
+	// Scale people count dynamically by adding a new team member
+	const newPersonIndex = activePersons.value.length + 1
+	const fn = FIRST_NAMES[(newPersonIndex * 3 + 7) % FIRST_NAMES.length]
+	const ln = LAST_NAMES[(newPersonIndex * 5 + 11) % LAST_NAMES.length]
+	const roles: Record<TTaskResource, string[]> = {
+		devops: ['Cloud Architect', 'DevOps Specialist', 'Infrastructure Engineer', 'SRE'],
+		developers: ['Backend Dev', 'Frontend Dev', 'Fullstack Engineer', 'Mobile Dev', 'Core Engineer'],
+		qa: ['QA Engineer', 'Automation Lead', 'Performance Tester', 'Security Tester'],
+		'db admins': ['Database Architect', 'DBA Specialist', 'Data Reliability Engineer', 'Performance DBA']
+	}
+	const roleList = roles[teamId] || ['Engineer']
+	const role = roleList[newPersonIndex % roleList.length]
+	const createdPerson: IPerson = {
+		id: `person-${teamId.replace(' ', '-')}-${newPersonIndex}`,
+		name: `${fn} ${ln}`,
+		parentId: teamId,
+		resourceType: teamId,
+		role
+	}
+	activePersons.value = [...activePersons.value, createdPerson]
+	return createdPerson
+}
+
+export const findNextAvailableSlot = (
+	personId: string,
+	desiredStartDate: string,
+	durationDays: number,
+	excludeTaskId?: any
+): { startDate: string; endDate: string } => {
+	let currentStart = desiredStartDate
+	let currentEnd = addDaysToDate(currentStart, durationDays)
+	let conflict = getConflictingTask(personId, currentStart, currentEnd, excludeTaskId)
+	let attempts = 0
+
+	while (conflict && attempts < 100) {
+		const conflictEnd = conflict.endDate || (conflict.date?.endDate) || addDaysToDate(conflict.startDate, conflict.duration || 7)
+		currentStart = conflictEnd
+		currentEnd = addDaysToDate(currentStart, durationDays)
+		conflict = getConflictingTask(personId, currentStart, currentEnd, excludeTaskId)
+		attempts++
+	}
+
+	return { startDate: currentStart, endDate: currentEnd }
+}
+
+export const isPersonBusy = (personId: string, startDate?: string, endDate?: string): boolean => {
+	const startStr = startDate || formatDate(selectedDay.value)
+	const endStr = endDate || newTaskEndDate.value || addDaysToDate(startStr, newTaskDuration.value)
+	return hasTaskOverlap(personId, startStr, endStr, editingTask.value?.id)
+}
+
+export const selectedPersonConflict = computed(() => {
+	if (!newTaskPersonId.value) return null
+	const startStr = formatDate(selectedDay.value)
+	const endStr = newTaskEndDate.value || addDaysToDate(startStr, newTaskDuration.value)
+	return getConflictingTask(newTaskPersonId.value, startStr, endStr, editingTask.value?.id)
+})
+
+
 export const taskProvider = new CFlatClientDataProvider()
 export const rawEncryptedProvider = new CFlatClientDataProvider()
+export const ganttResourceProvider = new CTreeClientDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	expandedByDefault: true
+})
+export const ganttColumns = [
+	{ field: 'name', header: 'Resource / Team', width: '220px' }
+]
+export const ganttStartDate = ref('2026-01-01')
+export const ganttEndDate = ref('2026-12-31')
+export const ganttSnapTo = ref<'hour' | 'day'>('hour')
+export const ganttTaskMapping = {
+	tasksField: 'tasks',
+	startDate: 'startDate',
+	endDate: 'endDate',
+	title: 'label',
+	color: 'color',
+	taskTypeField: 'type'
+}
+
 const searchQuery = ref('')
 const currentDateFilter = ref<string | null>(null)
 export const modalSearchQuery = ref('')
@@ -136,7 +485,7 @@ export const rawTableSelectAll = ref(false)
 export const rawTableUnselectedRows = ref<any[]>([])
 
 // Two-way bound persistent component states
-export const activeTab = ref<'calendar' | 'events' | 'encrypted'>('calendar')
+export const activeTab = ref<'calendar' | 'events' | 'gantt' | 'encrypted'>('calendar')
 export const isAddTaskModalOpen = ref(false)
 export const isTaskDetailsModalOpen = ref(false)
 export const isMultipleTasksModalOpen = ref(false)
@@ -278,6 +627,313 @@ export const updateRawEncryptedFilter = () => {
 	rawEncryptedProvider.loadPageData()
 }
 
+export const updateGanttData = () => {
+	const allItems = (markedDays.value || []) as any[]
+	ensurePersonsForCount(allItems.length)
+
+	const personTasks: Record<string, any[]> = {}
+	for (const p of activePersons.value) {
+		personTasks[p.id] = []
+	}
+	const maxTasksPerResource = 300
+
+	for (let i = 0; i < allItems.length; i++) {
+		const item = allItems[i]
+		if (!item) continue
+		const res: TTaskResource = (item.resource || 'developers') as TTaskResource
+
+		let pId = item.personId
+		if (!pId || !personTasks[pId]) {
+			const teamPerson = activePersons.value.find(p => p.parentId === res) || activePersons.value[0]
+			pId = teamPerson ? teamPerson.id : activePersons.value[0].id
+		}
+
+		if (personTasks[pId] && personTasks[pId].length >= maxTasksPerResource) continue
+
+		const startStr = item.startDate && item.startDate !== 'Recurring (year)' && item.startDate !== 'Recurring (month)'
+			? item.startDate
+			: (item.date?.startDate || '2026-01-30')
+		const endStr = item.endDate || (item.date?.endDate) || addDaysToDate(startStr, item.duration || 7)
+
+		const taskItem = {
+			...item,
+			id: item.id,
+			title: item.label,
+			label: item.label,
+			startDate: startStr,
+			endDate: endStr,
+			color: item.color || (TEAMS.find(t => t.id === res)?.color || 'var(--color-primary, #3b82f6)'),
+			resource: res,
+			personId: pId,
+			type: res
+		}
+
+		if (personTasks[pId]) {
+			personTasks[pId].push(taskItem)
+		}
+	}
+
+	// 1. Root Rows: Resource Types (Teams) with parentId: null
+	const teamRows = TEAMS.map(team => ({
+		id: team.id,
+		name: team.name,
+		type: 'team',
+		resource: team.id,
+		resourceType: team.id,
+		color: team.color,
+		parentId: null,
+		tasks: []
+	}))
+
+	// 2. Child Rows: Persons with parentId matching their team.id
+	const personRows = activePersons.value.map(person => {
+		const teamObj = TEAMS.find(t => t.id === person.parentId) || TEAMS[1]
+		const pTasks = (personTasks[person.id] || []).sort((a, b) => a.startDate.localeCompare(b.startDate))
+		return {
+			id: person.id,
+			name: person.name,
+			type: 'person',
+			role: person.role,
+			resource: person.parentId,
+			resourceType: person.resourceType,
+			parentId: person.parentId,
+			color: teamObj.color,
+			tasks: pTasks
+		}
+	})
+
+	const allTreeRows = [...teamRows, ...personRows]
+	ganttResourceProvider.setData(allTreeRows)
+}
+
+export const setGanttRange = (range: 'prev' | 'current' | 'next' | 'year') => {
+	if (range === 'prev') {
+		ganttStartDate.value = '2026-02-01'
+		ganttEndDate.value = '2026-02-28'
+	} else if (range === 'current') {
+		ganttStartDate.value = '2026-03-01'
+		ganttEndDate.value = '2026-03-31'
+	} else if (range === 'next') {
+		ganttStartDate.value = '2026-04-01'
+		ganttEndDate.value = '2026-04-30'
+	} else if (range === 'year') {
+		ganttStartDate.value = '2026-01-01'
+		ganttEndDate.value = '2026-12-31'
+	}
+}
+
+export const handleGanttTaskUpdate = (payload: { task: any; sourceRow: any; targetRow?: any }) => {
+	if (!payload || !payload.task) return
+	const { task, targetRow } = payload
+
+	let startStr = ''
+	if (typeof task.startDate === 'number') {
+		startStr = formatDate(new Date(task.startDate))
+	} else if (typeof task.startDate === 'string') {
+		startStr = task.startDate.includes('T') ? formatDate(new Date(task.startDate)) : task.startDate
+	}
+
+	let endStr = ''
+	if (typeof task.endDate === 'number') {
+		endStr = formatDate(new Date(task.endDate))
+	} else if (typeof task.endDate === 'string') {
+		endStr = task.endDate.includes('T') ? formatDate(new Date(task.endDate)) : task.endDate
+	}
+
+	if (!startStr) startStr = '2026-03-01'
+	let duration = getDurationInDays(startStr, endStr)
+	if (duration < 1) {
+		duration = 1
+		endStr = addDaysToDate(startStr, 1)
+	} else if (duration > 30) {
+		duration = 30
+		endStr = addDaysToDate(startStr, 30)
+	}
+
+	let newPersonId = task.personId
+	let newPersonName = task.personName
+	let newResource: TTaskResource = (task.resource || 'developers') as TTaskResource
+
+	if (targetRow) {
+		if (targetRow.parentId) {
+			// Dropped onto a Person row
+			newPersonId = targetRow.id
+			newPersonName = targetRow.name
+			newResource = targetRow.parentId as TTaskResource
+		} else if (TEAMS.some(t => t.id === targetRow.id)) {
+			// Dropped onto a Team root row
+			newResource = targetRow.id as TTaskResource
+			const freePerson = findAvailablePersonInTeam(newResource, startStr, endStr, task.id)
+			if (freePerson) {
+				newPersonId = freePerson.id
+				newPersonName = freePerson.name
+			} else {
+				const teamPerson = activePersons.value.find(p => p.parentId === newResource) || activePersons.value[0]
+				if (teamPerson) {
+					newPersonId = teamPerson.id
+					newPersonName = teamPerson.name
+				}
+			}
+		}
+	}
+
+	// Resolve overlap: If target person already has another task during [startStr, endStr], snap to next available slot
+	if (hasTaskOverlap(newPersonId, startStr, endStr, task.id)) {
+		const freeSlot = findNextAvailableSlot(newPersonId, startStr, duration, task.id)
+		startStr = freeSlot.startDate
+		endStr = freeSlot.endDate
+	}
+
+	const resourceObj = TEAMS.find(t => t.id === newResource) || TEAMS[1]
+
+	const current = (markedDays.value || []) as any[]
+	const idx = current.findIndex(t => t.id === task.id)
+	if (idx !== -1) {
+		const oldTask = current[idx]
+		const updatedTask = Object.freeze({
+			...oldTask,
+			startDate: startStr,
+			endDate: endStr,
+			duration,
+			resource: newResource,
+			resourceName: resourceObj.name,
+			personId: newPersonId,
+			personName: newPersonName,
+			color: resourceObj.color,
+			date: {
+				...(oldTask.date || {}),
+				startDate: startStr,
+				endDate: endStr
+			}
+		})
+
+		const oldKey = oldTask.startDate || oldTask.date?.startDate
+		if (oldKey && dayTaskMapping[oldKey]) {
+			dayTaskMapping[oldKey] = dayTaskMapping[oldKey].filter(t => t.id !== oldTask.id)
+			if (dayTaskMapping[oldKey].length === 0) {
+				delete dayTaskMapping[oldKey]
+			}
+		}
+		registerDayTask(updatedTask, dayTaskMapping)
+
+		const updated = [...current]
+		updated[idx] = updatedTask
+
+		isInternalUpdate = true
+		markedDays.value = updated
+		taskProvider.setData(updated)
+		calendarMarkedDays.value = Object.freeze(buildCalendarMarkedDays())
+		updateGanttData()
+	}
+}
+
+export const selectedGanttTask = ref<any>(null)
+export const activeTask = ref<any>(null)
+export const activeRow = ref<any>(null)
+export const isContextMenuOpen = ref(false)
+export const menuPos = ref({ x: 0, y: 0 })
+export const isGanttContextMenuOpen = isContextMenuOpen
+export const ganttContextMenuPos = menuPos
+
+export const handleTaskClick = (payload: any) => {
+	if (!payload) return
+	const taskItem = payload.task !== undefined ? payload.task : payload
+	const rowItem = payload.row || null
+	activeTask.value = taskItem
+	activeRow.value = rowItem
+
+	if (taskItem) {
+		selectedTask.value = {
+			...taskItem,
+			resource: taskItem.resource || rowItem?.type || rowItem?.team,
+			personName: taskItem.personName || (rowItem?.isLeaf ? rowItem?.name : undefined),
+			startDate: taskItem.startDate && !String(taskItem.startDate).startsWith('Recurring')
+				? taskItem.startDate
+				: (taskItem.date?.startDate || '2026-03-01'),
+			endDate: taskItem.endDate || taskItem.date?.endDate,
+			duration: taskItem.duration || getDurationInDays(taskItem.startDate, taskItem.endDate)
+		}
+	}
+	isTaskDetailsModalOpen.value = true
+	activeModalRefs.taskDetailsModalRef?.value?.openModal?.()
+}
+export const handleGanttTaskClick = handleTaskClick
+
+export const handleTaskDblClick = (payload: any) => {
+	if (!payload) return
+	const taskItem = payload.task !== undefined ? payload.task : payload
+	const rowItem = payload.row || null
+	activeTask.value = taskItem
+	activeRow.value = rowItem
+
+	if (taskItem) {
+		openEditTaskModal({
+			...taskItem,
+			resource: taskItem.resource || rowItem?.type || rowItem?.team,
+			personName: taskItem.personName || (rowItem?.isLeaf ? rowItem?.name : undefined)
+		})
+	}
+}
+export const handleGanttTaskDblClick = handleTaskDblClick
+
+export const handleTaskRightClick = (payload: any) => {
+	if (!payload) return
+	const { event, task, row, ctrlKey, shiftKey, clientX, clientY } = payload
+	event?.preventDefault?.()
+	const taskItem = task !== undefined ? task : payload
+	const rowItem = row || null
+	activeTask.value = taskItem
+	activeRow.value = rowItem
+
+	if (taskItem) {
+		selectedTask.value = {
+			...taskItem,
+			resource: taskItem.resource || rowItem?.type || rowItem?.team,
+			personName: taskItem.personName || (rowItem?.isLeaf ? rowItem?.name : undefined),
+			startDate: taskItem.startDate && !String(taskItem.startDate).startsWith('Recurring')
+				? taskItem.startDate
+				: (taskItem.date?.startDate || '2026-03-01'),
+			endDate: taskItem.endDate || taskItem.date?.endDate,
+			duration: taskItem.duration || getDurationInDays(taskItem.startDate, taskItem.endDate)
+		}
+	}
+
+	if (ctrlKey || shiftKey) {
+		// Modifier-specific action (e.g. multi-select or quick inspect)
+		console.log('Modifier right click', { ctrlKey, shiftKey })
+		return
+	}
+
+	// Position and open custom context menu
+	menuPos.value = {
+		x: typeof clientX === 'number' ? clientX : (event?.clientX || 0),
+		y: typeof clientY === 'number' ? clientY : (event?.clientY || 0)
+	}
+	isContextMenuOpen.value = true
+}
+export const handleGanttTaskContextMenu = handleTaskRightClick
+
+export const handleContextViewDetails = () => {
+	isContextMenuOpen.value = false
+	isTaskDetailsModalOpen.value = true
+	activeModalRefs.taskDetailsModalRef?.value?.openModal?.()
+}
+
+export const handleContextEditTask = () => {
+	isContextMenuOpen.value = false
+	if (activeTask.value) {
+		openEditTaskModal(activeTask.value)
+	}
+}
+
+export const handleContextDeleteTask = () => {
+	isContextMenuOpen.value = false
+	if (activeTask.value) {
+		confirmRemoveTask(activeTask.value)
+	}
+}
+
+
 export const updateProviderData = () => {
 	const allItems = (markedDays.value || []) as any[]
 	taskProvider.setData(allItems)
@@ -310,6 +966,7 @@ export const updateProviderData = () => {
 	}
 	updateProviderFilter()
 	updateRawEncryptedFilter()
+	updateGanttData()
 }
 
 // Watchers for persistent reactive state
@@ -343,18 +1000,11 @@ watch(markedDays, (newVal) => {
 	}
 	updateProviderFilter()
 	updateRawEncryptedFilter()
+	updateGanttData()
 })
 
 watch(searchQuery, () => {
 	updateProviderFilter()
-})
-
-watch(tableSelectedRows, (newRows) => {
-	taskProvider.selectedRows = newRows || []
-})
-
-watch(tableSelectAll, (newAll) => {
-	taskProvider.selectAll = newAll
 })
 
 watch(tableCurrentPage, (newPage) => {
@@ -369,20 +1019,18 @@ watch(tablePageSize, (newSize) => {
 	}
 })
 
+watch(activeTab, (tab) => {
+	if (tab === 'gantt') {
+		updateGanttData()
+	}
+})
+
 watch(modalSearchQuery, () => {
 	updateProviderFilter()
 })
 
 watch(rawSearchQuery, () => {
 	updateRawEncryptedFilter()
-})
-
-watch(rawTableSelectedRows, (newRows) => {
-	rawEncryptedProvider.selectedRows = newRows || []
-})
-
-watch(rawTableSelectAll, (newAll) => {
-	rawEncryptedProvider.selectAll = newAll
 })
 
 watch(rawTableCurrentPage, (newPage) => {
@@ -460,8 +1108,78 @@ export const updateSelectedDay = (val: any) => {
 
 	if (newDate && selectedDay.value.getTime() !== newDate.getTime()) {
 		selectedDay.value = newDate
+		const dur = Math.max(1, Math.min(30, newTaskDuration.value || 7))
+		const targetEnd = new Date(newDate.getTime() + dur * 24 * 60 * 60 * 1000)
+		targetEnd.setHours(0, 0, 0, 0)
+		selectedEndDay.value = targetEnd
+		newTaskEndDate.value = formatDate(targetEnd)
 	}
 }
+
+export const updateSelectedEndDay = (val: any) => {
+	if (!val) return
+	if (val && typeof val === 'object' && 'target' in val && val.target && 'value' in val.target) {
+		val = val.target.value
+	}
+	let newDate: Date | null = null
+	if (val instanceof Date) {
+		newDate = new Date(val)
+	} else if (typeof val === 'string') {
+		newDate = parseDateString(val)
+	} else if (typeof val === 'number') {
+		newDate = new Date(val)
+	}
+	if (!newDate) return
+	newDate.setHours(0, 0, 0, 0)
+
+	const startMs = selectedDay.value.getTime()
+	const diffDays = Math.round((newDate.getTime() - startMs) / (24 * 60 * 60 * 1000))
+	const clampedDays = Math.max(1, Math.min(30, diffDays || 1))
+
+	newTaskDuration.value = clampedDays
+	const targetEnd = new Date(startMs + clampedDays * 24 * 60 * 60 * 1000)
+	targetEnd.setHours(0, 0, 0, 0)
+	selectedEndDay.value = targetEnd
+	newTaskEndDate.value = formatDate(targetEnd)
+}
+
+export const endDatePickerValue = computed({
+	get: () => newTaskEndDate.value || formatDate(selectedEndDay.value),
+	set: (val: string) => updateSelectedEndDay(val)
+})
+
+watch(newTaskDuration, (newDur) => {
+	const clamped = Math.max(1, Math.min(30, Number(newDur) || 1))
+	if (newDur !== clamped) {
+		newTaskDuration.value = clamped
+		return
+	}
+	const targetEnd = new Date(selectedDay.value.getTime() + clamped * 24 * 60 * 60 * 1000)
+	targetEnd.setHours(0, 0, 0, 0)
+	selectedEndDay.value = targetEnd
+	newTaskEndDate.value = formatDate(targetEnd)
+}, { flush: 'sync' })
+
+watch(selectedDay, (newDay) => {
+	const dur = Math.max(1, Math.min(30, newTaskDuration.value || 7))
+	const targetEnd = new Date(newDay.getTime() + dur * 24 * 60 * 60 * 1000)
+	targetEnd.setHours(0, 0, 0, 0)
+	selectedEndDay.value = targetEnd
+	newTaskEndDate.value = formatDate(targetEnd)
+}, { flush: 'sync' })
+
+watch(newTaskEndDate, (newEndStr) => {
+	if (!newEndStr) return
+	const startMs = selectedDay.value.getTime()
+	const endDateObj = parseDateString(newEndStr)
+	if (endDateObj) {
+		const diffDays = Math.round((endDateObj.getTime() - startMs) / (24 * 60 * 60 * 1000))
+		const clampedDays = Math.max(1, Math.min(30, diffDays || 1))
+		if (newTaskDuration.value !== clampedDays) {
+			newTaskDuration.value = clampedDays
+		}
+	}
+}, { flush: 'sync' })
 
 export const pickerValue = computed({
 	get: () => formatDate(selectedDay.value),
@@ -624,6 +1342,21 @@ export const executeRemove = () => {
 			}
 		}
 
+		if (activeTask.value) {
+			const itemDate = activeTask.value.startDate || activeTask.value.date?.startDate
+			if ((!targetDate || itemDate === targetDate) && !excludedIds.has(activeTask.value.id)) {
+				activeTask.value = null
+				activeRow.value = null
+			}
+		}
+
+		if (selectedGanttTask.value) {
+			const itemDate = selectedGanttTask.value.startDate || selectedGanttTask.value.date?.startDate
+			if ((!targetDate || itemDate === targetDate) && !excludedIds.has(selectedGanttTask.value.id)) {
+				selectedGanttTask.value = null
+			}
+		}
+
 		if (editingTask.value) {
 			const itemDate = editingTask.value.startDate || editingTask.value.date?.startDate
 			if ((!targetDate || itemDate === targetDate) && !excludedIds.has(editingTask.value.id)) {
@@ -633,8 +1366,6 @@ export const executeRemove = () => {
 			}
 		}
 
-		taskProvider.selectedRows = []
-		taskProvider.selectAll = false
 		tableSelectedRows.value = []
 		tableSelectAll.value = false
 		tableUnselectedRows.value = []
@@ -645,6 +1376,8 @@ export const executeRemove = () => {
 		isBulkDeleteSelectAll.value = false
 		bulkDeleteExcludedRows.value = []
 		bulkDeleteFilter.value = null
+
+		updateGanttData()
 
 		isConfirmDeleteModalOpen.value = false
 		activeModalRefs.confirmDeleteModalRef?.value?.closeModal?.()
@@ -710,14 +1443,21 @@ export const executeRemove = () => {
 		activeModalRefs.taskDetailsModalRef?.value?.closeModal?.()
 	}
 
+	if (activeTask.value && idsToRemove.has(activeTask.value.id)) {
+		activeTask.value = null
+		activeRow.value = null
+	}
+
+	if (selectedGanttTask.value && idsToRemove.has(selectedGanttTask.value.id)) {
+		selectedGanttTask.value = null
+	}
+
 	if (editingTask.value && idsToRemove.has(editingTask.value.id)) {
 		editingTask.value = null
 		isAddTaskModalOpen.value = false
 		activeModalRefs.addTaskModalRef?.value?.closeModal?.()
 	}
 
-	taskProvider.selectedRows = []
-	taskProvider.selectAll = false
 	tableSelectedRows.value = []
 	tableSelectAll.value = false
 	tableUnselectedRows.value = []
@@ -725,6 +1465,8 @@ export const executeRemove = () => {
 	rawTableSelectAll.value = false
 	rawTableUnselectedRows.value = []
 	tasksPendingDelete.value = []
+
+	updateGanttData()
 
 	isConfirmDeleteModalOpen.value = false
 	activeModalRefs.confirmDeleteModalRef?.value?.closeModal?.()
@@ -796,6 +1538,19 @@ export const openEditTaskModal = (task: any) => {
 	if (!task) return
 	editingTask.value = task
 	newTaskLabel.value = task.label || ''
+	newTaskResource.value = (task.resource || 'developers') as TTaskResource
+	newTaskPersonId.value = task.personId || ''
+	newTaskPersonName.value = task.personName || ''
+	const startStr = task.startDate && task.startDate !== 'Recurring (year)' && task.startDate !== 'Recurring (month)'
+		? task.startDate
+		: formatDate(selectedDay.value)
+	const dur = task.duration || (task.endDate ? getDurationInDays(startStr, task.endDate) : 7)
+	const clampedDur = Math.max(1, Math.min(30, dur))
+	newTaskDuration.value = clampedDur
+	const endStr = task.endDate || addDaysToDate(startStr, clampedDur)
+	newTaskEndDate.value = endStr
+	selectedEndDay.value = parseDateString(endStr) || new Date()
+
 	if (typeof task.description === 'string') {
 		newTaskDescription.value = task.description
 	} else if (task.isEncrypted || task.encryptedPayload || task.description?.__encrypted) {
@@ -848,6 +1603,15 @@ export const openAddTaskModal = () => {
 	newTaskLabel.value = ''
 	newTaskDescription.value = ''
 	recurrenceType.value = 'none'
+	newTaskResource.value = 'developers'
+	const devPerson = activePersons.value.find(p => p.parentId === 'developers') || activePersons.value[0]
+	newTaskPersonId.value = devPerson?.id || ''
+	newTaskPersonName.value = devPerson?.name || ''
+	newTaskDuration.value = 7
+	const startStr = formatDate(selectedDay.value)
+	const endStr = addDaysToDate(startStr, 7)
+	newTaskEndDate.value = endStr
+	selectedEndDay.value = parseDateString(endStr) || new Date()
 	isAddTaskModalOpen.value = true
 	activeModalRefs.addTaskModalRef?.value?.openModal?.()
 }
@@ -857,6 +1621,15 @@ export const closeAddTaskModal = () => {
 	newTaskLabel.value = ''
 	newTaskDescription.value = ''
 	recurrenceType.value = 'none'
+	newTaskResource.value = 'developers'
+	const devPerson = activePersons.value.find(p => p.parentId === 'developers') || activePersons.value[0]
+	newTaskPersonId.value = devPerson?.id || ''
+	newTaskPersonName.value = devPerson?.name || ''
+	newTaskDuration.value = 7
+	const startStr = formatDate(selectedDay.value)
+	const endStr = addDaysToDate(startStr, 7)
+	newTaskEndDate.value = endStr
+	selectedEndDay.value = parseDateString(endStr) || new Date()
 	isAddTaskModalOpen.value = false
 	activeModalRefs.addTaskModalRef?.value?.closeModal?.()
 }
@@ -865,10 +1638,33 @@ export const saveTask = async () => {
 	if (!newTaskLabel.value || newTaskLabel.value.trim() === '') return
 
 	const dateStr = formatDate(selectedDay.value)
-	let dateObj: any = { startDate: dateStr, endDate: dateStr }
+	const durationVal = Math.max(1, Math.min(30, newTaskDuration.value || 7))
+	const endDateStr = addDaysToDate(dateStr, durationVal)
+	const resourceVal: TTaskResource = newTaskResource.value || 'developers'
+	const resourceObj = TEAMS.find(t => t.id === resourceVal) || TEAMS[1]
+
+	let personObj = activePersons.value.find(p => p.id === newTaskPersonId.value)
+		|| activePersons.value.find(p => p.parentId === resourceVal)
+		|| activePersons.value[0]
+
+	// Ensure no overlapping tasks for this resource: pick available teammate or scale
+	if (personObj && hasTaskOverlap(personObj.id, dateStr, endDateStr, editingTask.value?.id)) {
+		const freeColleague = findAvailablePersonInTeam(resourceVal, dateStr, endDateStr, editingTask.value?.id)
+		if (freeColleague) {
+			personObj = freeColleague
+		} else {
+			personObj = ensureAvailablePersonInTeam(resourceVal, dateStr, endDateStr, editingTask.value?.id)
+		}
+	}
+
+	const personId = personObj ? personObj.id : ''
+	const personName = personObj ? personObj.name : ''
+
+	let dateObj: any = { startDate: dateStr, endDate: endDateStr }
 
 	if (recurrenceType.value === 'yearly') {
 		dateObj = {
+			...dateObj,
 			recurringRules: [
 				{
 					unit: 'year',
@@ -878,6 +1674,7 @@ export const saveTask = async () => {
 		}
 	} else if (recurrenceType.value === 'monthly') {
 		dateObj = {
+			...dateObj,
 			recurringRules: [
 				{
 					unit: 'month',
@@ -908,6 +1705,13 @@ export const saveTask = async () => {
 				...oldTask,
 				date: dateObj,
 				startDate: startDateVal,
+				endDate: endDateStr,
+				duration: durationVal,
+				resource: resourceVal,
+				resourceName: resourceObj.name,
+				personId,
+				personName,
+				color: resourceObj.color,
 				label: newTaskLabel.value.trim(),
 				description: envelope,
 				encryptedPayload: envelope,
@@ -922,6 +1726,13 @@ export const saveTask = async () => {
 				...oldTask,
 				date: dateObj,
 				startDate: startDateVal,
+				endDate: endDateStr,
+				duration: durationVal,
+				resource: resourceVal,
+				resourceName: resourceObj.name,
+				personId,
+				personName,
+				color: resourceObj.color,
 				label: newTaskLabel.value.trim(),
 				description: newTaskDescription.value
 			})
@@ -955,6 +1766,7 @@ export const saveTask = async () => {
 		markedDays.value = updated
 		taskProvider.setData(updated)
 		calendarMarkedDays.value = Object.freeze(buildCalendarMarkedDays())
+		updateGanttData()
 
 		if (isDataEncrypted.value && encryptionConfig.value.enabled) {
 			const rawUpdatedTask = {
@@ -998,6 +1810,13 @@ export const saveTask = async () => {
 				id: Date.now() + Math.floor(Math.random() * 1000),
 				date: dateObj,
 				startDate: startDateVal,
+				endDate: endDateStr,
+				duration: durationVal,
+				resource: resourceVal,
+				resourceName: resourceObj.name,
+				personId,
+				personName,
+				color: resourceObj.color,
 				type: 'success',
 				label: newTaskLabel.value.trim(),
 				description: envelope,
@@ -1013,6 +1832,13 @@ export const saveTask = async () => {
 				id: Date.now() + Math.floor(Math.random() * 1000),
 				date: dateObj,
 				startDate: startDateVal,
+				endDate: endDateStr,
+				duration: durationVal,
+				resource: resourceVal,
+				resourceName: resourceObj.name,
+				personId,
+				personName,
+				color: resourceObj.color,
 				type: 'success',
 				label: newTaskLabel.value.trim(),
 				description: newTaskDescription.value
@@ -1028,6 +1854,7 @@ export const saveTask = async () => {
 		markedDays.value = updated
 		taskProvider.setData(updated)
 		calendarMarkedDays.value = Object.freeze(buildCalendarMarkedDays())
+		updateGanttData()
 
 		if (isDataEncrypted.value && encryptionConfig.value.enabled) {
 			const rawTask = {
@@ -1043,6 +1870,12 @@ export const saveTask = async () => {
 	newTaskLabel.value = ''
 	newTaskDescription.value = ''
 	recurrenceType.value = 'none'
+	newTaskResource.value = 'developers'
+	newTaskDuration.value = 7
+	const startStr = formatDate(selectedDay.value)
+	const endStr = addDaysToDate(startStr, 7)
+	newTaskEndDate.value = endStr
+	selectedEndDay.value = parseDateString(endStr) || new Date()
 }
 
 export const saveTaskAndClose = async () => {
@@ -1062,8 +1895,6 @@ export const addTaskAndClose = async () => {
 export const closeMultipleTasksModal = () => {
 	currentDateFilter.value = null
 	modalSearchQuery.value = ''
-	taskProvider.selectedRows = []
-	taskProvider.selectAll = false
 	tableSelectedRows.value = []
 	tableSelectAll.value = false
 	updateProviderFilter()
@@ -1116,15 +1947,22 @@ export const initData = (forceReset = false) => {
 
 	const birthday = Object.freeze({
 		id: 0,
-		date: { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }] },
+		date: { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }], startDate: '2026-01-30', endDate: '2026-02-05' },
 		startDate: 'Recurring (year)',
+		endDate: '2026-02-05',
+		duration: 6,
+		resource: 'developers',
+		resourceName: 'Developers',
+		personId: 'person-dev-1',
+		personName: 'Sarah Chen',
+		color: 'var(--color-success, #10b981)',
 		type: 'error',
 		label: 'My Birthday',
 		description: 'This is my birthday'
 	})
 	registerDayTask(birthday, dayTaskMapping)
 
-	const generated = generateRandomEvents(isTest ? 50 : 1000000, dayTaskMapping)
+	const generated = generateRandomEvents(isTest ? 50 : 10000, dayTaskMapping)
 
 	isInternalUpdate = true
 	markedDays.value = Object.freeze([
@@ -1166,25 +2004,56 @@ export const generateEncryptedEvents = async (
 		})
 	)
 
+	const people = ensurePersonsForCount(count)
+	const personNextMs = new Array(people.length)
+	for (let p = 0; p < people.length; p++) {
+		const person = people[p]
+		if (person.id === 'person-dev-1') {
+			personNextMs[p] = new Date(2026, 1, 6).getTime()
+		} else {
+			const staggerDay = 2 + (p % 25)
+			personNextMs[p] = new Date(2026, 0, staggerDay).getTime()
+		}
+	}
+
 	const results = new Array(count)
 	for (let i = 0; i < count; i++) {
-		const month = Math.floor(Math.random() * 12) + 1
-		const day = Math.floor(Math.random() * 28) + 1
-		const monthStr = String(month).padStart(2, '0')
-		const dayStr = String(day).padStart(2, '0')
-		const dateStr = `2026-${monthStr}-${dayStr}`
+		const pIdx = i % people.length
+		const person = people[pIdx]
+		const resource = person.parentId
+		const resourceObj = TEAMS.find(t => t.id === resource) || TEAMS[1]
+
+		const durationDays = (i % 30) + 1
+		const startMs = personNextMs[pIdx]
+		const endMs = startMs + durationDays * 86400000
+
+		const gapDays = (i % 3)
+		personNextMs[pIdx] = endMs + (1 + gapDays) * 86400000
+
+		const startD = new Date(startMs)
+		const endD = new Date(endMs)
+		const dateStr = formatDate(startD)
+		const endDateStr = formatDate(endD)
+
 		const item = pool[i % pool.length]
 		const event: any = Object.create(EncryptedTaskPrototype)
 		Object.assign(event, {
 			id: i + 1,
-			date: { startDate: dateStr, endDate: dateStr },
+			date: { startDate: dateStr, endDate: endDateStr },
 			startDate: dateStr,
+			endDate: endDateStr,
+			duration: durationDays,
+			resource,
+			resourceName: resourceObj.name,
+			personId: person.id,
+			personName: person.name,
+			color: resourceObj.color,
 			day: dateStr,
 			type: types[i % types.length],
 			label: `${titles[i % titles.length]} #${i + 1}`,
-			description: envelope,
-			ciphertext: envelope.ciphertext,
-			encryptedPayload: envelope,
+			description: item.envelope,
+			ciphertext: item.envelope?.ciphertext || item.ciphertext,
+			encryptedPayload: item.envelope,
 			isEncrypted: true,
 			encryptionAlg: algorithm,
 			encryptionKey: key
@@ -1296,22 +2165,52 @@ async function runGenerationTimeSliced(
 	const rawGenerated = isEncrypted ? new Array(count) : null
 	const chunkSize = count > 10000 ? 50000 : count
 
+	const people = ensurePersonsForCount(count)
+	const personNextMs = new Array(people.length)
+	for (let p = 0; p < people.length; p++) {
+		const person = people[p]
+		if (person.id === 'person-dev-1') {
+			personNextMs[p] = new Date(2026, 1, 6).getTime()
+		} else {
+			const staggerDay = 2 + (p % 25)
+			personNextMs[p] = new Date(2026, 0, staggerDay).getTime()
+		}
+	}
+
 	let processed = 0
 	while (processed < count) {
 		const end = Math.min(processed + chunkSize, count)
 		for (let i = processed; i < end; i++) {
-			const month = Math.floor(Math.random() * 12) + 1
-			const day = Math.floor(Math.random() * 28) + 1
-			const monthStr = month < 10 ? '0' + month : '' + month
-			const dayStr = day < 10 ? '0' + day : '' + day
-			const dateStr = `2026-${monthStr}-${dayStr}`
+			const pIdx = i % people.length
+			const person = people[pIdx]
+			const resource = person.parentId
+			const resourceObj = TEAMS.find(t => t.id === resource) || TEAMS[1]
+
+			const durationDays = (i % 30) + 1
+			const startMs = personNextMs[pIdx]
+			const endMs = startMs + durationDays * 86400000
+
+			const gapDays = (i % 3)
+			personNextMs[pIdx] = endMs + (1 + gapDays) * 86400000
+
+			const startD = new Date(startMs)
+			const endD = new Date(endMs)
+			const dateStr = formatDate(startD)
+			const endDateStr = formatDate(endD)
 
 			if (isEncrypted) {
 				const item = pool![i % pool!.length]
 				const event: any = Object.create(EncryptedTaskPrototype)
 				event.id = i + 1
-				event.date = { startDate: dateStr, endDate: dateStr }
+				event.date = { startDate: dateStr, endDate: endDateStr }
 				event.startDate = dateStr
+				event.endDate = endDateStr
+				event.duration = durationDays
+				event.resource = resource
+				event.resourceName = resourceObj.name
+				event.personId = person.id
+				event.personName = person.name
+				event.color = resourceObj.color
 				event.day = dateStr
 				event.type = types[i % types.length]
 				event.label = `${titles[i % titles.length]} #${i + 1}`
@@ -1335,8 +2234,15 @@ async function runGenerationTimeSliced(
 			} else {
 				const event = {
 					id: i + 1,
-					date: { startDate: dateStr, endDate: dateStr },
+					date: { startDate: dateStr, endDate: endDateStr },
 					startDate: dateStr,
+					endDate: endDateStr,
+					duration: durationDays,
+					resource,
+					resourceName: resourceObj.name,
+					personId: person.id,
+					personName: person.name,
+					color: resourceObj.color,
 					day: dateStr,
 					type: types[i % types.length],
 					label: `${titles[i % titles.length]} #${i + 1}`,
@@ -1438,8 +2344,13 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 
 			const birthdayObj: any = Object.create(EncryptedTaskPrototype)
 			birthdayObj.id = 0
-			birthdayObj.date = { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }] }
+			birthdayObj.date = { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }], startDate: '2026-01-30', endDate: '2026-02-05' }
 			birthdayObj.startDate = 'Recurring (year)'
+			birthdayObj.endDate = '2026-02-05'
+			birthdayObj.duration = 6
+			birthdayObj.resource = 'developers'
+			birthdayObj.resourceName = 'Developers'
+			birthdayObj.color = 'var(--color-success, #10b981)'
 			birthdayObj.type = 'error'
 			birthdayObj.label = 'My Birthday'
 			birthdayObj.description = birthdayEnvelope
@@ -1452,8 +2363,13 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 
 			const rawBirthdayObj: any = Object.create(RawEncryptedTaskPrototype)
 			rawBirthdayObj.id = 0
-			rawBirthdayObj.date = { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }] }
+			rawBirthdayObj.date = { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }], startDate: '2026-01-30', endDate: '2026-02-05' }
 			rawBirthdayObj.startDate = 'Recurring (year)'
+			rawBirthdayObj.endDate = '2026-02-05'
+			rawBirthdayObj.duration = 6
+			rawBirthdayObj.resource = 'developers'
+			rawBirthdayObj.resourceName = 'Developers'
+			rawBirthdayObj.color = 'var(--color-success, #10b981)'
 			rawBirthdayObj.type = 'error'
 			rawBirthdayObj.label = 'My Birthday'
 			rawBirthdayObj.description = birthdayEnvelope.ciphertext
@@ -1466,8 +2382,13 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 		} else {
 			birthday = Object.freeze({
 				id: 0,
-				date: { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }] },
+				date: { recurringRules: [{ unit: 'year', daysOfYear: [{ month: 1, day: 30 }] }], startDate: '2026-01-30', endDate: '2026-02-05' },
 				startDate: 'Recurring (year)',
+				endDate: '2026-02-05',
+				duration: 6,
+				resource: 'developers',
+				resourceName: 'Developers',
+				color: 'var(--color-success, #10b981)',
 				type: 'error',
 				label: 'My Birthday',
 				description: 'This is my birthday'
@@ -1529,6 +2450,7 @@ export const generateRecords = async (count: number, options?: GenerateRecordsOp
 
 		updateProviderFilter()
 		updateRawEncryptedFilter()
+		updateGanttData()
 		if (count > 10000) {
 			await new Promise(r => setTimeout(r, 0))
 		}
@@ -1665,6 +2587,59 @@ export function useTaskStore() {
 		addTaskAndClose,
 		closeMultipleTasksModal,
 		dayClicked,
-		selectTaskFromMultiple
+		selectTaskFromMultiple,
+		TEAMS,
+		availableTeams,
+		newTaskDuration,
+		newTaskEndDate,
+		newTaskResource,
+		selectedEndDay,
+		isEndDatePickerOpen,
+		endDatePickerValue,
+		updateSelectedEndDay,
+		addDaysToDate,
+		getDurationInDays,
+		parseDateString,
+		ganttResourceProvider,
+		ganttColumns,
+		ganttStartDate,
+		ganttEndDate,
+		ganttSnapTo,
+		ganttTaskMapping,
+		updateGanttData,
+		handleGanttTaskUpdate,
+		setGanttRange,
+		activePersons,
+		availablePersonsForSelectedTeam,
+		newTaskPersonId,
+		newTaskPersonName,
+		ensurePersonsForCount,
+		addCustomPerson,
+		resetPersons,
+		getScaledPeopleCount,
+		BASE_PERSONS,
+		hasTaskOverlap,
+		getConflictingTask,
+		findAvailablePersonInTeam,
+		ensureAvailablePersonInTeam,
+		findNextAvailableSlot,
+		isPersonBusy,
+		selectedPersonConflict,
+		selectedGanttTask,
+		activeTask,
+		activeRow,
+		isContextMenuOpen,
+		menuPos,
+		isGanttContextMenuOpen,
+		ganttContextMenuPos,
+		handleTaskClick,
+		handleTaskDblClick,
+		handleTaskRightClick,
+		handleGanttTaskClick,
+		handleGanttTaskDblClick,
+		handleGanttTaskContextMenu,
+		handleContextViewDetails,
+		handleContextEditTask,
+		handleContextDeleteTask
 	}
 }

@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, config } from '@vue/test-utils'
 import { ref } from 'vue'
 import Index from '../../app/pages/index.vue'
+
+config.global.stubs = {
+  ...config.global.stubs,
+  KGantt: true,
+  KSlider: true,
+  KContextMenu: true
+}
 
 describe('Index Page', () => {
   it('renders the task recorder title', () => {
@@ -956,6 +963,498 @@ describe('Index Page', () => {
     expect(wrapper.vm.rawEncryptedProvider.rowCount).toBe(501)
     expect(isGenerating.value).toBe(false)
     expect(generationProgress.value).toBe(100)
+  })
+
+  it('creates tasks with endDate and validates duration is between 1 to 30 days', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true,
+      KSlider: true,
+      KGantt: true
+    }
+    const wrapper = mount(Index, { global: { stubs } })
+
+    // Verify initial random events have endDate and duration within 1-30 days
+    const events = wrapper.vm.markedDays || []
+    expect(events.length).toBeGreaterThan(0)
+    for (const ev of events.slice(0, 20)) {
+      if (ev.startDate && ev.startDate !== 'Recurring (year)' && ev.startDate !== 'Recurring (month)') {
+        expect(ev.endDate).toBeDefined()
+        const duration = wrapper.vm.getDurationInDays(ev.startDate, ev.endDate)
+        expect(duration).toBeGreaterThanOrEqual(1)
+        expect(duration).toBeLessThanOrEqual(30)
+      }
+    }
+
+    // Create a new task with explicit duration
+    wrapper.vm.selectedDay = new Date(2026, 2, 10)
+    wrapper.vm.newTaskLabel = '15 Day Migration Task'
+    wrapper.vm.newTaskDuration = 15
+    wrapper.vm.newTaskResource = 'devops'
+    await wrapper.vm.addTask()
+
+    const task = (wrapper.vm.markedDays || []).find((t: any) => t.label === '15 Day Migration Task')
+    expect(task).toBeDefined()
+    expect(task.startDate).toBe('2026-03-10')
+    expect(task.endDate).toBe('2026-03-25')
+    expect(task.duration).toBe(15)
+    expect(task.resource).toBe('devops')
+
+    // Test duration clamping if user attempts to exceed 30 days
+    wrapper.vm.selectedDay = new Date(2026, 2, 1)
+    wrapper.vm.newTaskLabel = 'Clamped 45 Day Task'
+    wrapper.vm.newTaskDuration = 45
+    wrapper.vm.newTaskEndDate = '2026-04-15'
+    await wrapper.vm.addTask()
+
+    const clampedTask = (wrapper.vm.markedDays || []).find((t: any) => t.label === 'Clamped 45 Day Task')
+    expect(clampedTask).toBeDefined()
+    expect(clampedTask.duration).toBe(30)
+    expect(clampedTask.endDate).toBe('2026-03-31')
+  })
+
+  it('assigns tasks to teams (devops, developers, qa, db admins) as resources', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true,
+      KSlider: true,
+      KGantt: true
+    }
+    const wrapper = mount(Index, { global: { stubs } })
+
+    const teamIds = ['devops', 'developers', 'qa', 'db admins']
+    expect(wrapper.vm.availableTeams.map((t: any) => t.id)).toEqual(teamIds)
+
+    for (const team of teamIds) {
+      wrapper.vm.selectedDay = new Date(2026, 3, 1)
+      wrapper.vm.newTaskLabel = `Task for ${team}`
+      wrapper.vm.newTaskResource = team
+      wrapper.vm.newTaskDuration = 5
+      await wrapper.vm.addTask()
+
+      const created = (wrapper.vm.markedDays || []).find((t: any) => t.label === `Task for ${team}`)
+      expect(created).toBeDefined()
+      expect(created.resource).toBe(team)
+    }
+  })
+
+  it('configures Gantt chart data provider with resources and tasks', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true,
+      KSlider: true,
+      KGantt: true
+    }
+    const wrapper = mount(Index, { global: { stubs } })
+
+    expect(wrapper.vm.ganttResourceProvider).toBeDefined()
+    const allRows = wrapper.vm.ganttResourceProvider.allData
+    
+    // Check root team rows (4 teams with parentId: null)
+    const teamRows = allRows.filter((r: any) => r.type === 'team')
+    expect(teamRows.length).toBe(4)
+    expect(teamRows.map((r: any) => r.id)).toEqual(['devops', 'developers', 'qa', 'db admins'])
+    expect(teamRows.every((r: any) => r.parentId === null)).toBe(true)
+
+    // Check child person rows (persons nested under teams with parentId matching team.id)
+    const personRows = allRows.filter((r: any) => r.type === 'person')
+    expect(personRows.length).toBeGreaterThanOrEqual(8)
+    expect(personRows.every((r: any) => r.parentId !== null)).toBe(true)
+
+    for (const row of personRows) {
+      expect(Array.isArray(row.tasks)).toBe(true)
+    }
+
+    expect(wrapper.vm.ganttColumns).toEqual([
+      { field: 'name', header: 'Resource / Team', width: '220px' }
+    ])
+    expect(wrapper.vm.ganttTaskMapping).toEqual({
+      tasksField: 'tasks',
+      startDate: 'startDate',
+      endDate: 'endDate',
+      title: 'label',
+      color: 'color',
+      taskTypeField: 'type'
+    })
+    expect(wrapper.vm.ganttSnapTo).toBe('hour')
+  })
+
+  it('updates task dates and resource from Gantt chart interactions via handleGanttTaskUpdate', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true,
+      KSlider: true,
+      KGantt: true
+    }
+    const wrapper = mount(Index, { global: { stubs } })
+
+    wrapper.vm.selectedDay = new Date(2026, 2, 1)
+    wrapper.vm.newTaskLabel = 'Gantt Interactive Task'
+    wrapper.vm.newTaskResource = 'developers'
+    wrapper.vm.newTaskDuration = 4
+    await wrapper.vm.addTask()
+
+    const task = (wrapper.vm.markedDays || []).find((t: any) => t.label === 'Gantt Interactive Task')
+    expect(task).toBeDefined()
+
+    const devPerson = wrapper.vm.ganttResourceProvider.allData.find((r: any) => r.parentId === 'developers')
+    const qaPerson = wrapper.vm.ganttResourceProvider.allData.find((r: any) => r.parentId === 'qa')
+
+    // Ensure qaPerson is free during March 5-15 window for this test
+    wrapper.vm.markedDays = (wrapper.vm.markedDays || []).filter((t: any) => t.personId !== qaPerson.id || t.startDate > '2026-03-15' || t.endDate < '2026-03-05')
+
+    wrapper.vm.handleGanttTaskUpdate({
+      task: {
+        ...task,
+        startDate: '2026-03-05',
+        endDate: '2026-03-15'
+      },
+      sourceRow: devPerson,
+      targetRow: qaPerson
+    })
+
+    const updatedTask = (wrapper.vm.markedDays || []).find((t: any) => t.label === 'Gantt Interactive Task')
+    expect(updatedTask).toBeDefined()
+    expect(updatedTask.startDate).toBe('2026-03-05')
+    expect(updatedTask.endDate).toBe('2026-03-15')
+    expect(updatedTask.duration).toBe(10)
+    expect(updatedTask.resource).toBe('qa')
+    expect(updatedTask.personId).toBe(qaPerson.id)
+    expect(updatedTask.personName).toBe(qaPerson.name)
+
+    const qaTasks = wrapper.vm.ganttResourceProvider.allData.find((r: any) => r.id === qaPerson.id)?.tasks || []
+    expect(qaTasks.some((t: any) => t.id === task.id)).toBe(true)
+
+    wrapper.vm.setGanttRange('current')
+    expect(wrapper.vm.ganttStartDate).toBe('2026-03-01')
+    expect(wrapper.vm.ganttEndDate).toBe('2026-03-31')
+
+    wrapper.vm.setGanttRange('year')
+    expect(wrapper.vm.ganttStartDate).toBe('2026-01-01')
+    expect(wrapper.vm.ganttEndDate).toBe('2026-12-31')
+  })
+
+  it('scales person count dynamically when task count increases', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true,
+      KSlider: true,
+      KGantt: true
+    }
+    const wrapper = mount(Index, { global: { stubs } })
+
+    wrapper.vm.resetPersons()
+    const initialPeopleCount = wrapper.vm.activePersons.length
+    expect(initialPeopleCount).toBe(9)
+
+    // Scale people for 200 tasks (scales to 28)
+    wrapper.vm.ensurePersonsForCount(200)
+    expect(wrapper.vm.activePersons.length).toBe(28)
+
+    // Scale people for 5000 tasks (scales to 100 max)
+    wrapper.vm.ensurePersonsForCount(5000)
+    expect(wrapper.vm.activePersons.length).toBe(100)
+
+    // Tree Gantt data provider reflects all scaled persons under their teams
+    wrapper.vm.updateGanttData()
+    const allRows = wrapper.vm.ganttResourceProvider.allData
+    const personRows = allRows.filter((r: any) => r.type === 'person')
+    expect(personRows.length).toBe(100)
+    expect(personRows.every((r: any) => r.parentId !== null)).toBe(true)
+  })
+
+  it('guarantees no overlapping tasks per resource so one resource does one task at a time', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: true,
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true,
+      KSlider: true,
+      KGantt: true
+    }
+    const wrapper = mount(Index, { global: { stubs } })
+
+    // 1. Validate that generated events have strictly zero overlap per person
+    const generatedEvents = wrapper.vm.generateRandomEvents(80, {})
+    const eventsByPerson: Record<string, any[]> = {}
+    for (const evt of generatedEvents) {
+      if (!eventsByPerson[evt.personId]) eventsByPerson[evt.personId] = []
+      eventsByPerson[evt.personId].push(evt)
+    }
+
+    for (const personId in eventsByPerson) {
+      const personEvts = eventsByPerson[personId].sort((a: any, b: any) => a.startDate.localeCompare(b.startDate))
+      for (let i = 1; i < personEvts.length; i++) {
+        const prev = personEvts[i - 1]
+        const curr = personEvts[i]
+        // Next task must start strictly after previous task ends (zero overlap)
+        expect(curr.startDate > prev.endDate).toBe(true)
+      }
+    }
+
+    // 2. Validate hasTaskOverlap detection
+    const testPerson = wrapper.vm.activePersons[0].id
+    wrapper.vm.markedDays = [
+      {
+        id: 9999,
+        personId: testPerson,
+        startDate: '2026-06-01',
+        endDate: '2026-06-10',
+        duration: 9
+      }
+    ]
+
+    // Overlapping ranges
+    expect(wrapper.vm.hasTaskOverlap(testPerson, '2026-06-05', '2026-06-15')).toBe(true)
+    expect(wrapper.vm.hasTaskOverlap(testPerson, '2026-05-25', '2026-06-02')).toBe(true)
+    expect(wrapper.vm.hasTaskOverlap(testPerson, '2026-06-01', '2026-06-10')).toBe(true)
+    // Non-overlapping ranges
+    expect(wrapper.vm.hasTaskOverlap(testPerson, '2026-06-11', '2026-06-20')).toBe(false)
+    expect(wrapper.vm.hasTaskOverlap(testPerson, '2026-05-10', '2026-05-31')).toBe(false)
+
+    // 3. Adding tasks on the same date automatically distributes them to different free team members
+    wrapper.vm.selectedDay = new Date(2026, 8, 15) // Sept 15, 2026
+    wrapper.vm.newTaskResource = 'developers'
+    wrapper.vm.newTaskLabel = 'Task Dev A'
+    await wrapper.vm.addTask()
+    const taskA = (wrapper.vm.markedDays || []).find((t: any) => t.label === 'Task Dev A')
+
+    wrapper.vm.newTaskLabel = 'Task Dev B'
+    await wrapper.vm.addTask()
+    const taskB = (wrapper.vm.markedDays || []).find((t: any) => t.label === 'Task Dev B')
+
+    expect(taskA).toBeDefined()
+    expect(taskB).toBeDefined()
+    // Different developers assigned so each resource only does one task at a time
+    expect(taskA.personId).not.toBe(taskB.personId)
+    expect(wrapper.vm.hasTaskOverlap(taskA.personId, taskA.startDate, taskA.endDate, taskA.id)).toBe(false)
+    expect(wrapper.vm.hasTaskOverlap(taskB.personId, taskB.startDate, taskB.endDate, taskB.id)).toBe(false)
+
+    // 4. Gantt drag resolves overlap by moving to the next available slot
+    const freeSlot = wrapper.vm.findNextAvailableSlot(testPerson, '2026-06-05', 5)
+    expect(freeSlot.startDate > '2026-06-10').toBe(true)
+  })
+
+  it('shows task details when clicking a task on Gantt chart', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: {
+        template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
+        methods: { openModal() {}, closeModal() {} }
+      },
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true,
+      KSlider: true,
+      KGantt: true
+    }
+    const wrapper = mount(Index, { global: { stubs } })
+
+    const sampleTask = {
+      id: 5555,
+      label: 'Gantt Clicked Task',
+      startDate: '2026-04-10',
+      endDate: '2026-04-20',
+      duration: 10,
+      resource: 'developers',
+      personId: 'person-dev-1',
+      personName: 'Sarah Chen',
+      description: 'Clicked from gantt chart'
+    }
+
+    const sampleRow = {
+      id: 'person-dev-1',
+      name: 'Sarah Chen',
+      type: 'developers',
+      isLeaf: true
+    }
+
+    // 1. Test @task-click payload: { task, row }
+    wrapper.vm.isTaskDetailsModalOpen = false
+    wrapper.vm.handleTaskClick({ task: sampleTask, row: sampleRow })
+
+    expect(wrapper.vm.isTaskDetailsModalOpen).toBe(true)
+    expect(wrapper.vm.activeTask).toBeDefined()
+    expect(wrapper.vm.activeTask.id).toBe(5555)
+    expect(wrapper.vm.activeRow).toBeDefined()
+    expect(wrapper.vm.activeRow.name).toBe('Sarah Chen')
+    expect(wrapper.vm.selectedTask).toBeDefined()
+    expect(wrapper.vm.selectedTask.label).toBe('Gantt Clicked Task')
+    expect(wrapper.vm.selectedTask.startDate).toBe('2026-04-10')
+    expect(wrapper.vm.selectedTask.endDate).toBe('2026-04-20')
+    expect(wrapper.vm.selectedTask.personName).toBe('Sarah Chen')
+
+    // 2. Test backwards compatibility: handleGanttTaskClick(sampleTask)
+    wrapper.vm.isTaskDetailsModalOpen = false
+    wrapper.vm.handleGanttTaskClick(sampleTask)
+    expect(wrapper.vm.isTaskDetailsModalOpen).toBe(true)
+
+    // 3. Test @task-dblclick payload: { task, row } opens edit task modal
+    wrapper.vm.isAddTaskModalOpen = false
+    wrapper.vm.handleTaskDblClick({ task: sampleTask, row: sampleRow })
+    expect(wrapper.vm.isAddTaskModalOpen).toBe(true)
+    expect(wrapper.vm.isEditing).toBe(true)
+    expect(wrapper.vm.newTaskLabel).toBe('Gantt Clicked Task')
+    wrapper.vm.closeAddTaskModal()
+
+    // 4. Test @task-contextmenu payload: { event, task, row, clientX, clientY }
+    let defaultPrevented = false
+    const mockEvent = {
+      preventDefault: () => { defaultPrevented = true }
+    }
+    wrapper.vm.isContextMenuOpen = false
+    wrapper.vm.handleTaskRightClick({
+      event: mockEvent,
+      task: sampleTask,
+      row: sampleRow,
+      clientX: 250,
+      clientY: 400
+    })
+
+    expect(defaultPrevented).toBe(true)
+    expect(wrapper.vm.isContextMenuOpen).toBe(true)
+    expect(wrapper.vm.menuPos).toEqual({ x: 250, y: 400 })
+    expect(wrapper.vm.activeTask.id).toBe(5555)
+    expect(wrapper.vm.activeRow.name).toBe('Sarah Chen')
+
+    // Test context menu actions
+    // View Details action
+    wrapper.vm.isTaskDetailsModalOpen = false
+    wrapper.vm.handleContextViewDetails()
+    expect(wrapper.vm.isContextMenuOpen).toBe(false)
+    expect(wrapper.vm.isTaskDetailsModalOpen).toBe(true)
+
+    // Edit Task action
+    wrapper.vm.isContextMenuOpen = true
+    wrapper.vm.handleContextEditTask()
+    expect(wrapper.vm.isContextMenuOpen).toBe(false)
+    expect(wrapper.vm.isAddTaskModalOpen).toBe(true)
+    expect(wrapper.vm.isEditing).toBe(true)
+    wrapper.vm.closeAddTaskModal()
+
+    // Delete Task action
+    wrapper.vm.isContextMenuOpen = true
+    wrapper.vm.handleContextDeleteTask()
+    expect(wrapper.vm.isContextMenuOpen).toBe(false)
+    expect(wrapper.vm.isConfirmDeleteModalOpen).toBe(true)
+    wrapper.vm.closeConfirmDeleteModal()
+
+    // 5. Also verify setting selectedGanttTask triggers details modal
+    wrapper.vm.isTaskDetailsModalOpen = false
+    wrapper.vm.selectedGanttTask = sampleTask
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.isTaskDetailsModalOpen).toBe(true)
+  })
+
+  it('synchronizes Gantt chart when removing events from the datatable', async () => {
+    const stubs = {
+      NuxtLayout: { template: '<div><slot /></div>' },
+      KGrid: { template: '<div><slot /></div>' },
+      KTabs: true,
+      KTabItem: true,
+      KPanel: true,
+      KCalendar: true,
+      KTextbox: true,
+      KDatatable: true,
+      KModal: {
+        template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
+        methods: { openModal() {}, closeModal() {} }
+      },
+      KDatePicker: true,
+      KTextarea: true,
+      KButton: true,
+      KSlider: true,
+      KGantt: true
+    }
+    const wrapper = mount(Index, { global: { stubs } })
+
+    // Populate data if needed and update Gantt
+    wrapper.vm.generateRandomEvents(20, {})
+    wrapper.vm.updateGanttData()
+    const initialGanttRows = wrapper.vm.ganttResourceProvider.allData.value || wrapper.vm.ganttResourceProvider.allData
+    const initialTasksCount = initialGanttRows.reduce((acc: number, r: any) => acc + (r.tasks?.length || 0), 0)
+    expect(initialTasksCount).toBeGreaterThan(0)
+
+    // Select all tasks and trigger bulk delete from datatable
+    const allTasks = [...(wrapper.vm.markedDays || [])]
+    expect(allTasks.length).toBeGreaterThan(0)
+
+    wrapper.vm.confirmRemoveBulk(allTasks, true, null)
+    expect(wrapper.vm.isConfirmDeleteModalOpen).toBe(true)
+    wrapper.vm.executeRemove()
+
+    // Marked days are deleted
+    expect(wrapper.vm.markedDays.length).toBe(0)
+
+    // Gantt chart is automatically refreshed and has zero tasks
+    const updatedGanttRows = wrapper.vm.ganttResourceProvider.allData.value || wrapper.vm.ganttResourceProvider.allData
+    const updatedTasksCount = updatedGanttRows.reduce((acc: number, r: any) => acc + (r.tasks?.length || 0), 0)
+    expect(updatedTasksCount).toBe(0)
   })
 })
 

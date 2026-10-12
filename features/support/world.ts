@@ -11,7 +11,13 @@ export class TaskRecorderWorld extends World {
     const window = new Window()
     global.window = window as any
     global.document = window.document as any
-    global.navigator = window.navigator as any
+    try {
+      global.navigator = window.navigator as any
+    } catch {
+      try {
+        Object.defineProperty(global, 'navigator', { value: window.navigator, configurable: true })
+      } catch {}
+    }
     global.HTMLElement = window.HTMLElement as any
 
     this.window = window
@@ -47,7 +53,10 @@ export class TaskRecorderWorld extends World {
             props: ['modelValue', 'placeholder'],
             template: '<textarea class="k-textarea" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' 
           },
-          KButton: { template: '<button class="k-button" @click="$emit(\'click\')"><slot /></button>' }
+          KButton: { template: '<button class="k-button" @click="$emit(\'click\')"><slot /></button>' },
+          KSlider: { template: '<div class="k-slider" />' },
+          KGantt: { template: '<div class="k-gantt" />' },
+          KContextMenu: { template: '<div class="k-context-menu"><slot /></div>' }
         }
       }
     })
