@@ -361,7 +361,7 @@ export const getConflictingTask = (
 			: (t.date?.startDate || '2026-01-30')
 		const tEnd = t.endDate || (t.date?.endDate) || addDaysToDate(tStart, t.duration || 7)
 
-		if (startDateStr <= tEnd && tStart <= endDateStr) {
+		if (startDateStr < tEnd && tStart < endDateStr) {
 			return t
 		}
 	}
@@ -429,7 +429,7 @@ export const findNextAvailableSlot = (
 
 	while (conflict && attempts < 100) {
 		const conflictEnd = conflict.endDate || (conflict.date?.endDate) || addDaysToDate(conflict.startDate, conflict.duration || 7)
-		currentStart = conflictEnd
+		currentStart = addDaysToDate(conflictEnd, 1)
 		currentEnd = addDaysToDate(currentStart, durationDays)
 		conflict = getConflictingTask(personId, currentStart, currentEnd, excludeTaskId)
 		attempts++
@@ -454,10 +454,12 @@ export const selectedPersonConflict = computed(() => {
 
 export const taskProvider = new CFlatClientDataProvider()
 export const rawEncryptedProvider = new CFlatClientDataProvider()
+export const ganttDataVersion = ref(0)
 export const ganttResourceProvider = new CTreeClientDataProvider({
 	idKey: 'id',
 	parentKey: 'parentId',
-	expandedByDefault: true
+	expandedByDefault: true,
+	pageSize: 0
 })
 export const ganttColumns = [
 	{ field: 'name', header: 'Resource / Team', width: '220px' }
@@ -496,6 +498,12 @@ export const tableSelectAll = ref(false)
 export const tableUnselectedRows = ref<any[]>([])
 export const tableCurrentPage = ref(1)
 export const tablePageSize = ref(10)
+
+export const modalTableSelectedRows = ref<any[]>([])
+export const modalTableSelectAll = ref(false)
+export const modalTableUnselectedRows = ref<any[]>([])
+export const modalTableCurrentPage = ref(1)
+export const modalTablePageSize = ref(10)
 
 export interface IEncryptionConfig {
 	enabled: boolean
@@ -704,6 +712,7 @@ export const updateGanttData = () => {
 
 	const allTreeRows = [...teamRows, ...personRows]
 	ganttResourceProvider.setData(allTreeRows)
+	ganttDataVersion.value++
 }
 
 export const setGanttRange = (range: 'prev' | 'current' | 'next' | 'year') => {
@@ -933,6 +942,11 @@ export const handleContextDeleteTask = () => {
 	}
 }
 
+watch(selectedGanttTask, (val) => {
+	if (val) {
+		handleTaskClick({ task: val })
+	}
+})
 
 export const updateProviderData = () => {
 	const allItems = (markedDays.value || []) as any[]
@@ -1198,12 +1212,17 @@ export const confirmRemoveTask = (task: any) => {
 }
 
 export const confirmRemoveBulk = (rows: any, isSelectAll?: boolean, filter?: any, unselected?: any[]) => {
+	const currentTableSelectAll = activeTab.value === 'encrypted'
+		? rawTableSelectAll.value
+		: (isMultipleTasksModalOpen.value ? modalTableSelectAll.value : tableSelectAll.value)
+
 	const selectAllActive = Boolean(
 		isSelectAll === true ||
 		rows?.isAllSelected === true ||
 		(rows && typeof rows === 'object' && !Array.isArray(rows) && rows.selectAll === true) ||
-		(tableSelectAll.value && Array.isArray(rows) && (rows as any).isAllSelected === true) ||
-		(tableSelectAll.value && (!rows || (Array.isArray(rows) && rows.length === 0)))
+		(currentTableSelectAll && Array.isArray(rows) && (rows as any).isAllSelected === true) ||
+		(currentTableSelectAll && (!rows || (Array.isArray(rows) && rows.length === 0))) ||
+		currentTableSelectAll === true
 	)
 
 	if (selectAllActive) {
@@ -1211,7 +1230,9 @@ export const confirmRemoveBulk = (rows: any, isSelectAll?: boolean, filter?: any
 		const excluded = (
 			unselected ??
 			rows?.unselectedRows ??
-			(activeTab.value === 'encrypted' ? rawTableUnselectedRows.value : tableUnselectedRows.value) ??
+			(activeTab.value === 'encrypted'
+				? rawTableUnselectedRows.value
+				: (isMultipleTasksModalOpen.value ? modalTableUnselectedRows.value : tableUnselectedRows.value)) ??
 			[]
 		) as any[]
 		bulkDeleteExcludedRows.value = excluded
@@ -1895,8 +1916,10 @@ export const addTaskAndClose = async () => {
 export const closeMultipleTasksModal = () => {
 	currentDateFilter.value = null
 	modalSearchQuery.value = ''
-	tableSelectedRows.value = []
-	tableSelectAll.value = false
+	modalTableSelectedRows.value = []
+	modalTableSelectAll.value = false
+	modalTableUnselectedRows.value = []
+	modalTableCurrentPage.value = 1
 	updateProviderFilter()
 	isMultipleTasksModalOpen.value = false
 	activeModalRefs.multipleTasksModalRef?.value?.closeModal?.()
@@ -2556,6 +2579,11 @@ export function useTaskStore() {
 		rawTableUnselectedRows,
 		rawTableCurrentPage,
 		rawTablePageSize,
+		modalTableSelectedRows,
+		modalTableSelectAll,
+		modalTableUnselectedRows,
+		modalTableCurrentPage,
+		modalTablePageSize,
 		modalSearchQuery,
 		bindModalRefs,
 		initData,
@@ -2600,6 +2628,7 @@ export function useTaskStore() {
 		addDaysToDate,
 		getDurationInDays,
 		parseDateString,
+		ganttDataVersion,
 		ganttResourceProvider,
 		ganttColumns,
 		ganttStartDate,

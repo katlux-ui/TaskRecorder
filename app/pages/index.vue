@@ -64,6 +64,7 @@ NuxtLayout
 								span.gantt-nav-hint 💡 Tree Gantt: Click ▶ to expand | Hourly Snapping | Ctrl+Scroll to Zoom | Drag to Pan
 							.gantt-container
 								KGantt(
+									:key="'gantt-' + ganttDataVersion"
 									ref="ganttRef"
 									:dataProvider="ganttResourceProvider"
 									:columns="ganttColumns"
@@ -81,7 +82,6 @@ NuxtLayout
 									:viewportHeight="480"
 									:itemHeight="45"
 									virtualScroll
-									v-model:task="selectedGanttTask"
 									@task-click="handleTaskClick"
 									@task-dblclick="handleTaskDblClick"
 									@task-contextmenu="handleTaskRightClick"
@@ -282,12 +282,12 @@ NuxtLayout
 						:columnHeaders="{'label': 'Title', 'resource': 'Team', 'personName': 'Assigned Person', 'endDate': 'End Date', 'description': 'Description'}"
 						:rowActions="rowActions"
 						:bulkActions="bulkActions"
-						v-model:selectedRows="tableSelectedRows"
-						v-model:selectAll="tableSelectAll"
-						v-model:unselectedRows="tableUnselectedRows"
+						v-model:selectedRows="modalTableSelectedRows"
+						v-model:selectAll="modalTableSelectAll"
+						v-model:unselectedRows="modalTableUnselectedRows"
 						selectAllScope="dataset"
-						v-model:currentPage="tableCurrentPage"
-						v-model:pageSize="tablePageSize"
+						v-model:currentPage="modalTableCurrentPage"
+						v-model:pageSize="modalTablePageSize"
 						virtualScroll
 						:itemHeight="40"
 					)
@@ -378,6 +378,11 @@ const {
   tableUnselectedRows,
   tableCurrentPage,
   tablePageSize,
+  modalTableSelectedRows,
+  modalTableSelectAll,
+  modalTableUnselectedRows,
+  modalTableCurrentPage,
+  modalTablePageSize,
   initData,
   registerDayTask,
   rebuildDayTaskMap,
@@ -431,6 +436,7 @@ const {
   isEndDatePickerOpen,
   endDatePickerValue,
   updateSelectedEndDay,
+  ganttDataVersion,
   ganttResourceProvider,
   ganttColumns,
   ganttStartDate,
@@ -485,9 +491,9 @@ const getResourceDisplayName = (res) => {
 watch([isMultipleTasksModalOpen, () => multipleTasksModalRef.value?.isOpen], ([isOpenStore, isOpenRef]) => {
   const isOpen = Boolean(isOpenStore || isOpenRef)
   if (!isOpen) {
-    tableSelectedRows.value = []
-    tableSelectAll.value = false
-    tableUnselectedRows.value = []
+    modalTableSelectedRows.value = []
+    modalTableSelectAll.value = false
+    modalTableUnselectedRows.value = []
     if (currentDateFilter.value) {
       currentDateFilter.value = null
       updateProviderFilter()

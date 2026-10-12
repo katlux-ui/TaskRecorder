@@ -2,7 +2,13 @@
 KLayout.layout
 	template(#header)
 		KGrid.layout-header(justify="space-between" align="center")
-			h1 TaskRecorder
+			KGrid(align="center" gap="1.5rem")
+				NuxtLink.brand-link(to="/")
+					h1 TaskRecorder
+				nav.header-nav
+					KGrid(align="center" gap="0.5rem")
+						NuxtLink.nav-link(to="/" :class="{ active: currentPath === '/' }") Tasks
+						NuxtLink.nav-link(to="/about" :class="{ active: currentPath === '/about' }") About
 			KGrid(align="center" gap="0.75rem")
 				KButton(type="primary" @click="openGenerateModal") Generate
 				KCombobox.preset-combobox(
@@ -71,9 +77,12 @@ KLayout.layout
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 import { generateRecords, isGenerating, generationProgress, generationStatus } from '../composables/useTaskStore'
+
+const route = typeof useRoute === 'function' ? useRoute() : { path: '/' }
+const currentPath = computed(() => route?.path || '/')
 
 const isPresetDropdownOpen = ref(false)
 const isGenerateModalOpen = ref(false)
@@ -172,6 +181,32 @@ watch(activePreset, (newVal) => {
 	h1 {
 		margin: 0;
 		font-size: var(--font-size-xl, 1.5rem);
+	}
+}
+.brand-link {
+	text-decoration: none;
+	color: inherit;
+}
+.header-nav {
+	.nav-link {
+		text-decoration: none;
+		font-weight: 500;
+		font-size: 0.95rem;
+		padding: 0.35rem 0.75rem;
+		border-radius: var(--border-radius-sm, 6px);
+		color: var(--font-color-secondary, rgba(0, 0, 0, 0.6));
+		transition: all 0.15s ease;
+
+		&:hover {
+			color: var(--color-primary, #3b82f6);
+			background: rgba(59, 130, 246, 0.08);
+		}
+
+		&.active {
+			color: var(--color-primary, #3b82f6);
+			font-weight: 600;
+			background: rgba(59, 130, 246, 0.1);
+		}
 	}
 }
 .layout-content {

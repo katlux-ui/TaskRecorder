@@ -1452,6 +1452,7 @@ describe('Index Page', () => {
     expect(wrapper.vm.markedDays.length).toBe(0)
 
     // Gantt chart is automatically refreshed and has zero tasks
+    expect(wrapper.vm.ganttDataVersion).toBeGreaterThan(0)
     const updatedGanttRows = wrapper.vm.ganttResourceProvider.allData.value || wrapper.vm.ganttResourceProvider.allData
     const updatedTasksCount = updatedGanttRows.reduce((acc: number, r: any) => acc + (r.tasks?.length || 0), 0)
     expect(updatedTasksCount).toBe(0)
@@ -1477,6 +1478,7 @@ describe('Default Layout & Generate Modal', () => {
     const wrapper = mount(DefaultLayout, {
       global: {
         stubs: {
+          NuxtLink: { template: '<a><slot /></a>' },
           KLayout: { template: '<div><slot name="header"/><slot name="main"/></div>' },
           KGrid: { template: '<div><slot /></div>' },
           KButton: {
@@ -1505,6 +1507,35 @@ describe('Default Layout & Generate Modal', () => {
 
     vm.closeGenerateModal()
     expect(vm.isGenerateModalOpen).toBe(false)
+  })
+})
+
+describe('About Page', () => {
+  it('renders about page content with katlux.dev and repository links', async () => {
+    const AboutPage = (await import('../../app/pages/about.vue')).default
+
+    const wrapper = mount(AboutPage, {
+      global: {
+        stubs: {
+          NuxtLayout: { template: '<div><slot /></div>' },
+          NuxtLink: { template: '<a><slot /></a>' },
+          KGrid: { template: '<div><slot /></div>' },
+          KPanel: {
+            props: ['title'],
+            template: '<div class="k-panel"><div class="panel-title" v-if="title">{{ title }}</div><slot /></div>'
+          }
+        }
+      }
+    })
+
+    const text = wrapper.text()
+    expect(text).toContain('About TaskRecorder')
+    expect(text).toContain('This application is generated to test and demonstrate capabilities of Katlux on katlux.dev')
+
+    const links = wrapper.findAll('a')
+    const hrefs = links.map(l => l.attributes('href'))
+    expect(hrefs).toContain('https://katlux.dev')
+    expect(hrefs).toContain('https://github.com/katlux-ui/TaskRecorder')
   })
 })
 
