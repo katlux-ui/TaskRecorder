@@ -136,9 +136,7 @@ NuxtLayout
 									:dateSelected="updateSelectedDay",
 									:calendarDay="selectedDay",
 									:definedDays="definedDays",
-									:calendarDefinedDays="definedDays",
 									:markedDays="calendarMarkedDays",
-									:calendarMarkedDays="calendarMarkedDays",
 									format="YYYY-MM-DD"
 								)
 							div.date-column

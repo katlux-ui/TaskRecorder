@@ -50,7 +50,7 @@ description: Complete reference and atomic index for Katlux data management arch
 | `RequestQueue` | Offline PWA operation queue | Queues mutations offline in IndexedDB, auto-flushes on reconnect | [RequestQueue.md](providers/RequestQueue.md) |
 | `KatluxIndexedDB` | High-performance IndexedDB wrapper | Client-side persistent storage for offline data and large cache entries | [KatluxIndexedDB.md](providers/KatluxIndexedDB.md) |
 | `CacheProvider` | Tiered multi-layer caching engine | Memory, BrowserSession, LocalStorage, IndexedDB, Cookie tiers | [caching.md](providers/caching.md) |
-| `EncryptionProvider` | WebCrypto & NodeCrypto encryption | AES-GCM 256-bit payload encryption, SSR zero-knowledge transit, AAD validation | [encryption.md](providers/encryption.md) |
+| `EncryptionProvider` & `CKeyManager` | WebCrypto & NodeCrypto cryptographic suite | AES-GCM 256-bit field/payload encryption, built-in keyring rotation, strict decryption, dynamic AAD, zero-leak ADEK re-wrapping, RFC 8785 JCS access grants, domain-separated derivation | [encryption.md](providers/encryption.md) |
 
 ---
 

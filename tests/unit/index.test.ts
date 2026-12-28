@@ -560,7 +560,7 @@ describe('Index Page', () => {
             template: '<div><slot name="header"/><slot name="content"/><slot name="footer"/></div>',
             methods: { openModal() {}, closeModal() {} }
           },
-          KDatePicker: { name: 'KDatePicker', props: ['definedDays', 'calendarDefinedDays', 'markedDays', 'calendarMarkedDays'], template: '<div class="k-date-picker" />' },
+          KDatePicker: { name: 'KDatePicker', props: ['definedDays', 'markedDays'], template: '<div class="k-date-picker" />' },
           KTextarea: true,
           KButton: true
         }
@@ -574,7 +574,7 @@ describe('Index Page', () => {
     expect(calendar.props('definedDays')).toEqual(wrapper.vm.definedDays)
 
     const datePicker = wrapper.findComponent({ name: 'KDatePicker' })
-    expect(datePicker.props('definedDays') || datePicker.props('calendarDefinedDays')).toEqual(wrapper.vm.definedDays)
+    expect(datePicker.props('definedDays')).toEqual(wrapper.vm.definedDays)
   })
 
   it('persists store state across component unmount and remount (preset switch)', async () => {

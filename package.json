@@ -16,13 +16,13 @@
 		"update:katlux": "npm update @katlux/toolkit @katlux/providers @katlux/preset-modern @katlux/preset-dark @katlux/block-charts @katlux/block-ecommerce @katlux/mcp"
 	},
 	"dependencies": {
-		"@katlux/block-charts": "alpha",
-		"@katlux/block-ecommerce": "alpha",
-		"@katlux/mcp": "alpha",
-		"@katlux/preset-dark": "alpha",
-		"@katlux/preset-modern": "alpha",
-		"@katlux/providers": "alpha",
-		"@katlux/toolkit": "alpha",
+		"@katlux/block-charts": "latest",
+		"@katlux/block-ecommerce": "latest",
+		"@katlux/mcp": "latest",
+		"@katlux/preset-dark": "latest",
+		"@katlux/preset-modern": "latest",
+		"@katlux/providers": "latest",
+		"@katlux/toolkit": "latest",
 		"buffer": "^6.0.3",
 		"node-forge": "^1.4.0",
 		"nuxt": "^3.21.11",
@@ -39,6 +39,7 @@
 		"pug": "^3.0.4",
 		"selenium-webdriver": "^4.50.0",
 		"tsx": "^4.23.15",
+		"typescript": "^5.9.3",
 		"vitest": "^5.0.3"
 	}
 }

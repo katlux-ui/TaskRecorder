@@ -7,6 +7,8 @@ description: Complete reference for the Katlux preset and theming system. Covers
 
 Katlux uses a unified **preset** system to allow full visual customization without forking components. Each component has a `*.global.vue` wrapper that delegates rendering to a preset-specific implementation via `usePresetComponent()`.
 
+- [Step-by-step: Creating a Preset from Scratch](creating-a-preset.md)
+
 ## Unified Preset Architecture
 
 > [!IMPORTANT]
