@@ -909,7 +909,6 @@ export const handleTaskRightClick = (payload: any) => {
 
 	if (ctrlKey || shiftKey) {
 		// Modifier-specific action (e.g. multi-select or quick inspect)
-		console.log('Modifier right click', { ctrlKey, shiftKey })
 		return
 	}
 

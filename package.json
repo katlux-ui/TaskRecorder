@@ -1,8 +1,21 @@
 {
 	"name": "task-recorder",
+	"version": "0.1.0",
+	"description": "Demo Nuxt 3 application showcasing Katlux UI components, high-scale virtualization, Gantt scheduling, Web Worker generation, and client-side encryption.",
 	"type": "module",
 	"private": true,
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/katlux-ui/TaskRecorder.git"
+	},
+	"homepage": "https://github.com/katlux-ui/TaskRecorder#readme",
+	"bugs": {
+		"url": "https://github.com/katlux-ui/TaskRecorder/issues"
+	},
+	"engines": {
+		"node": ">=20.19.0"
+	},
 	"scripts": {
 		"build": "nuxt build",
 		"dev": "nuxt dev",
@@ -13,16 +26,13 @@
 		"test:unit": "vitest run tests/unit",
 		"test:e2e": "vitest run tests/e2e",
 		"test:bdd": "vitest run tests/bdd.test.ts",
-		"update:katlux": "npm update @katlux/toolkit @katlux/providers @katlux/preset-modern @katlux/preset-dark @katlux/block-charts @katlux/block-ecommerce @katlux/mcp"
+		"update:katlux": "npm update @katlux/toolkit @katlux/providers @katlux/preset-modern @katlux/preset-dark @katlux/mcp"
 	},
 	"dependencies": {
-		"@katlux/block-charts": "latest",
-		"@katlux/block-ecommerce": "latest",
-		"@katlux/mcp": "latest",
-		"@katlux/preset-dark": "latest",
-		"@katlux/preset-modern": "latest",
-		"@katlux/providers": "latest",
-		"@katlux/toolkit": "latest",
+		"@katlux/preset-dark": "0.1.1-alpha.56",
+		"@katlux/preset-modern": "0.1.1-alpha.125",
+		"@katlux/providers": "0.1.1-alpha.138",
+		"@katlux/toolkit": "0.1.1-alpha.151",
 		"buffer": "^6.0.3",
 		"node-forge": "^1.4.0",
 		"nuxt": "^3.21.11",
@@ -32,6 +42,7 @@
 	},
 	"devDependencies": {
 		"@cucumber/cucumber": "^13.2.1",
+		"@katlux/mcp": "0.1.0-alpha.24",
 		"@types/node-forge": "^1.3.14",
 		"@types/selenium-webdriver": "^4.35.7",
 		"@vue/test-utils": "^2.4.11",

@@ -9,9 +9,7 @@ export default defineNuxtConfig({
 	modules: [
 		'@katlux/toolkit',
 		'@katlux/preset-modern',
-		'@katlux/preset-dark',
-		'@katlux/block-charts',
-		'@katlux/block-ecommerce'
+		'@katlux/preset-dark'
 	],
 	build: {
 		transpile: ['@katlux/providers']

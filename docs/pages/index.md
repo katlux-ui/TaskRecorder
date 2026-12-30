@@ -12,7 +12,7 @@ The `index.vue` page acts as the central dashboard for the Task Recorder applica
 3. **Task Events Data (`KDatatable`):**
    - Renders task data bound to a `CFlatClientDataProvider`.
    - Incorporates real-time text filtering for task search.
-   - Designed to securely and efficiently handle up to 100,000+ items using a shallow ref strategy.
+   - Designed to handle up to 5,000,000 generated items in memory using a shallow ref strategy (defaulting to 100,000 in the generator modal).
 4. **Modals (`KModal`):**
    - **Add Task:** A modal integrating `KDatePicker` for adding new single or recurring tasks.
    - **Task Details:** Displays specific task content securely.

@@ -1,3 +1,8 @@
+/**
+ * Browser demo polyfill for a subset of `node:crypto` backed by `node-forge`
+ * and Web Crypto. Intended for demonstrating `@katlux/providers` NODE-CRYPTO
+ * mode in the browser—not an audited replacement for native Node.js `crypto`.
+ */
 import { Buffer } from 'buffer'
 import forge from 'node-forge'
 
